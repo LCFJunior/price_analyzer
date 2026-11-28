@@ -155,8 +155,11 @@ class TelegramNotifier:
             )
         )
 
+        effective_price = opportunity.effective_price
         price = TelegramNotifier._format_price(
-            product.price
+            effective_price.final_price
+            if effective_price is not None
+            else product.price
         )
 
         old_price = TelegramNotifier._format_price(
@@ -195,10 +198,34 @@ class TelegramNotifier:
                 f"{escape(product.installments)}\n"
             )
 
+        coupon_line = ""
+        if effective_price is not None and effective_price.has_confirmed_coupon:
+            coupon_label = (
+                f" ({escape(effective_price.coupon_code)})"
+                if effective_price.coupon_code
+                else ""
+            )
+            coupon_line = (
+                "🏷️ <b>Cupom aplicado:</b> "
+                f"- {TelegramNotifier._format_price(effective_price.coupon_discount)}"
+                f"{coupon_label}\n"
+            )
+        elif (
+            effective_price is not None
+            and effective_price.coupon_offer_discount > 0
+            and effective_price.coupon_offer_price is not None
+        ):
+            coupon_line = (
+                "🏷️ <b>Preço com cupom indicado:</b> "
+                f"{TelegramNotifier._format_price(effective_price.coupon_offer_price)} "
+                "(não confirmado)\n"
+            )
+
         return (
             f"{alert_title}\n\n"
             f"<b>{escape(product.title)}</b>\n\n"
             f"💰 <b>{price}</b>\n"
+            f"{coupon_line}"
             f"{discount_line}"
             f"{installments_line}"
             f"📊 <b>Score:</b> "

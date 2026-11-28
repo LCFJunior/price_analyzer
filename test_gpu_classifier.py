@@ -115,6 +115,27 @@ def main() -> None:
         ),
 
         # ==================================================
+        # RTX 5050 - CASO REAL
+        # ==================================================
+
+        create_product(
+            "RTX5050_REAL",
+            (
+                "Placa de Vídeo "
+                "Geforce Rtx 5050 "
+                "8gb Msi Shadow 2x Oc"
+            ),
+        ),
+
+        create_product(
+            "RTX5050_COMPACT",
+            (
+                "MSI RTX5050 "
+                "Shadow 2X 8GB"
+            ),
+        ),
+
+        # ==================================================
         # GT210 / G210
         # ==================================================
 
@@ -153,6 +174,87 @@ def main() -> None:
                 "Placa De Video "
                 "Clanm Geforce Nvidia "
                 "Gt730 4gb Ddr3"
+            ),
+        ),
+
+        # ==================================================
+        # GT 610 - CASOS REAIS
+        # ==================================================
+
+        create_product(
+            "GT610_GENERIC",
+            (
+                "Placa De Vídeo Nvidia "
+                "Ge Force Gt610 "
+                "2gb Ddr3 Hdmi Vga Dvi"
+            ),
+        ),
+
+        create_product(
+            "GT610_EVOLUT",
+            (
+                "Placa De Vídeo Evolut "
+                "Geforce Gt610 "
+                "2gb Ddr3 Dvi/hdmi/vga"
+            ),
+        ),
+
+        # ==================================================
+        # GT 705 - CASO REAL
+        # ==================================================
+
+        create_product(
+            "GT705_REVENGER",
+            (
+                "Placa De Video Vga "
+                "Geforce Gt 705 "
+                "2gb 64 Bits Ddr3 "
+                "Revenger"
+            ),
+        ),
+
+        # ==================================================
+        # GTX 750 TI - CASOS REAIS
+        # ==================================================
+
+        create_product(
+            "GTX750TI_AITEK",
+            (
+                "Placa de Vídeo Gamer "
+                "Aitek NVIDIA GTX750 TI "
+                "DELTA-GTX750TI-4G "
+                "4GB GDDR5 Full HD"
+            ),
+        ),
+
+        create_product(
+            "GTX750TI_REVENGER",
+            (
+                "Placa De Vídeo Gamer "
+                "Nvidia Geforce "
+                "G-GTX750TI-4G "
+                "4gb Gddr5 Revenger"
+            ),
+        ),
+
+        # ==================================================
+        # GTX 550 TI - CASO REAL
+        # ==================================================
+
+        create_product(
+            "GTX550TI_REAL",
+            (
+                "Placa de Vídeo Nvidia "
+                "GTX 550 Ti 4GB GDDR5 "
+                "PCI-Express 2.0"
+            ),
+        ),
+
+        create_product(
+            "GTX550TI_COMPACT",
+            (
+                "Geforce GTX550Ti "
+                "4GB GDDR5"
             ),
         ),
 
@@ -233,6 +335,27 @@ def main() -> None:
         ),
 
         # ==================================================
+        # RX 9060 XT - CASO REAL
+        # ==================================================
+
+        create_product(
+            "RX9060XT_REAL",
+            (
+                "Asrock Rx 9060 Xt "
+                "Placa De Vídeo Radeon "
+                "16gb Gddr6"
+            ),
+        ),
+
+        create_product(
+            "RX9060XT_COMPACT",
+            (
+                "ASRock RX9060XT "
+                "16GB GDDR6"
+            ),
+        ),
+
+        # ==================================================
         # MARCAS
         # ==================================================
 
@@ -265,6 +388,22 @@ def main() -> None:
             (
                 "VXpro GT210 "
                 "1GB DDR3"
+            ),
+        ),
+
+        create_product(
+            "EVOLUT",
+            (
+                "Evolut GT610 "
+                "2GB DDR3"
+            ),
+        ),
+
+        create_product(
+            "AITEK",
+            (
+                "Aitek GTX750Ti "
+                "4GB GDDR5"
             ),
         ),
 
@@ -486,8 +625,6 @@ def main() -> None:
         == "shadow"
     )
 
-    # Sem VRAM, não cria BROAD
-    # nem STRICT.
     assert (
         profiles[
             "REAL_RTX5070TI"
@@ -519,7 +656,6 @@ def main() -> None:
         )
     )
 
-    # Com VRAM já pode criar BROAD/STRICT.
     assert (
         profiles[
             "RTX5070TI_WITH_VRAM"
@@ -555,7 +691,7 @@ def main() -> None:
     )
 
     # ======================================================
-    # VRAM NO BROAD
+    # RTX 3050 - VRAM
     # ======================================================
 
     assert (
@@ -577,6 +713,64 @@ def main() -> None:
     assert (
         profiles["3050_6GB"].broad_key
         != profiles["3050_8GB"].broad_key
+    )
+
+    # ======================================================
+    # RTX 5050
+    # ======================================================
+
+    assert (
+        profiles["RTX5050_REAL"].category
+        == "gpu"
+    )
+
+    assert (
+        profiles["RTX5050_REAL"].brand
+        == "MSI"
+    )
+
+    assert (
+        profiles["RTX5050_REAL"].model
+        == "RTX 5050"
+    )
+
+    assert (
+        profiles["RTX5050_REAL"].memory_gb
+        == 8
+    )
+
+    assert (
+        profiles["RTX5050_REAL"].variant
+        == "shadow 2x"
+    )
+
+    assert (
+        profiles["RTX5050_REAL"].broad_key
+        == (
+            "gpu_nvidia_"
+            "50_50_standard_8gb"
+        )
+    )
+
+    assert (
+        profiles["RTX5050_REAL"].tier_key
+        == (
+            "gpu_nvidia_"
+            "rtx_5050_8gb"
+        )
+    )
+
+    assert (
+        profiles["RTX5050_REAL"].strict_key
+        == (
+            "msi_rtx_5050_"
+            "shadow_2x_8gb"
+        )
+    )
+
+    assert (
+        profiles["RTX5050_COMPACT"].tier_key
+        == profiles["RTX5050_REAL"].tier_key
     )
 
     # ======================================================
@@ -642,6 +836,204 @@ def main() -> None:
             "gpu_nvidia_"
             "700_30_standard_4gb"
         )
+    )
+
+    # ======================================================
+    # GT 610
+    # ======================================================
+
+    assert (
+        profiles["GT610_GENERIC"].category
+        == "gpu"
+    )
+
+    assert (
+        profiles["GT610_GENERIC"].model
+        == "GT 610"
+    )
+
+    assert (
+        profiles["GT610_GENERIC"].memory_gb
+        == 2
+    )
+
+    assert (
+        profiles["GT610_GENERIC"].broad_key
+        == (
+            "gpu_nvidia_"
+            "600_10_standard_2gb"
+        )
+    )
+
+    assert (
+        profiles["GT610_GENERIC"].tier_key
+        == (
+            "gpu_nvidia_"
+            "gt_610_2gb"
+        )
+    )
+
+    assert (
+        profiles["GT610_GENERIC"].brand
+        is None
+    )
+
+    assert (
+        profiles["GT610_EVOLUT"].brand
+        == "EVOLUT"
+    )
+
+    assert (
+        profiles["GT610_EVOLUT"].model
+        == "GT 610"
+    )
+
+    assert (
+        profiles["GT610_EVOLUT"].tier_key
+        == profiles["GT610_GENERIC"].tier_key
+    )
+
+    # ======================================================
+    # GT 705
+    # ======================================================
+
+    assert (
+        profiles["GT705_REVENGER"].category
+        == "gpu"
+    )
+
+    assert (
+        profiles["GT705_REVENGER"].brand
+        == "REVENGER"
+    )
+
+    assert (
+        profiles["GT705_REVENGER"].model
+        == "GT 705"
+    )
+
+    assert (
+        profiles["GT705_REVENGER"].memory_gb
+        == 2
+    )
+
+    assert (
+        profiles["GT705_REVENGER"].broad_key
+        == (
+            "gpu_nvidia_"
+            "700_05_standard_2gb"
+        )
+    )
+
+    assert (
+        profiles["GT705_REVENGER"].tier_key
+        == (
+            "gpu_nvidia_"
+            "gt_705_2gb"
+        )
+    )
+
+    # ======================================================
+    # GTX 750 TI
+    # ======================================================
+
+    assert (
+        profiles["GTX750TI_AITEK"].category
+        == "gpu"
+    )
+
+    assert (
+        profiles["GTX750TI_AITEK"].brand
+        == "AITEK"
+    )
+
+    assert (
+        profiles["GTX750TI_AITEK"].model
+        == "GTX 750 Ti"
+    )
+
+    assert (
+        profiles["GTX750TI_AITEK"].memory_gb
+        == 4
+    )
+
+    assert (
+        profiles["GTX750TI_AITEK"].broad_key
+        == (
+            "gpu_nvidia_"
+            "700_50_ti_4gb"
+        )
+    )
+
+    assert (
+        profiles["GTX750TI_AITEK"].tier_key
+        == (
+            "gpu_nvidia_"
+            "gtx_750_ti_4gb"
+        )
+    )
+
+    assert (
+        profiles[
+            "GTX750TI_REVENGER"
+        ].brand
+        == "REVENGER"
+    )
+
+    assert (
+        profiles[
+            "GTX750TI_REVENGER"
+        ].model
+        == "GTX 750 Ti"
+    )
+
+    assert (
+        profiles[
+            "GTX750TI_REVENGER"
+        ].tier_key
+        == profiles[
+            "GTX750TI_AITEK"
+        ].tier_key
+    )
+
+    # ======================================================
+    # GTX 550 TI
+    # ======================================================
+
+    assert (
+        profiles["GTX550TI_REAL"].category
+        == "gpu"
+    )
+
+    assert (
+        profiles["GTX550TI_REAL"].model
+        == "GTX 550 Ti"
+    )
+
+    assert (
+        profiles["GTX550TI_REAL"].memory_gb
+        == 4
+    )
+
+    assert (
+        profiles["GTX550TI_REAL"].broad_key
+        == (
+            "gpu_nvidia_"
+            "500_50_ti_4gb"
+        )
+    )
+
+    assert (
+        profiles["GTX550TI_REAL"].tier_key
+        == (
+            "gpu_nvidia_"
+            "gtx_550_ti_4gb"
+        )
+    )
+
+    assert (
+        profiles["GTX550TI_COMPACT"].tier_key
+        == profiles["GTX550TI_REAL"].tier_key
     )
 
     # ======================================================
@@ -776,6 +1168,62 @@ def main() -> None:
     )
 
     # ======================================================
+    # RX 9060 XT
+    # ======================================================
+
+    assert (
+        profiles["RX9060XT_REAL"].category
+        == "gpu"
+    )
+
+    assert (
+        profiles["RX9060XT_REAL"].brand
+        == "ASROCK"
+    )
+
+    assert (
+        profiles["RX9060XT_REAL"].model
+        == "RX 9060 XT"
+    )
+
+    assert (
+        profiles["RX9060XT_REAL"].memory_gb
+        == 16
+    )
+
+    assert (
+        profiles["RX9060XT_REAL"].broad_key
+        == (
+            "gpu_amd_"
+            "9000_60_xt_16gb"
+        )
+    )
+
+    assert (
+        profiles["RX9060XT_REAL"].tier_key
+        == (
+            "gpu_amd_"
+            "rx_9060_xt_16gb"
+        )
+    )
+
+    # Sem variante comercial identificada,
+    # não devemos inventar STRICT.
+    assert (
+        profiles["RX9060XT_REAL"].strict_key
+        is None
+    )
+
+    assert (
+        profiles[
+            "RX9060XT_COMPACT"
+        ].tier_key
+        == profiles[
+            "RX9060XT_REAL"
+        ].tier_key
+    )
+
+    # ======================================================
     # MARCAS
     # ======================================================
 
@@ -797,6 +1245,16 @@ def main() -> None:
     assert (
         profiles["VXPRO"].brand
         == "VXPRO"
+    )
+
+    assert (
+        profiles["EVOLUT"].brand
+        == "EVOLUT"
+    )
+
+    assert (
+        profiles["AITEK"].brand
+        == "AITEK"
     )
 
     # ======================================================
@@ -873,6 +1331,10 @@ def main() -> None:
             is None
         )
 
+    # ======================================================
+    # RESULTADO
+    # ======================================================
+
     print(
         "✓ RTX compacta reconhecida"
     )
@@ -890,6 +1352,14 @@ def main() -> None:
     )
 
     print(
+        "✓ RTX 5050 reconhecida"
+    )
+
+    print(
+        "✓ RTX 5050 recebeu BROAD/TIER corretos"
+    )
+
+    print(
         "✓ GT210 convertido para G210"
     )
 
@@ -899,6 +1369,34 @@ def main() -> None:
 
     print(
         "✓ GT730 continua funcionando"
+    )
+
+    print(
+        "✓ GT610 reconhecida"
+    )
+
+    print(
+        "✓ GT610 Evolut reconhecida"
+    )
+
+    print(
+        "✓ GT705 reconhecida"
+    )
+
+    print(
+        "✓ GTX 750 Ti reconhecida"
+    )
+
+    print(
+        "✓ GTX 750 Ti Aitek reconhecida"
+    )
+
+    print(
+        "✓ GTX 750 Ti Revenger reconhecida"
+    )
+
+    print(
+        "✓ GTX 550 Ti reconhecida"
     )
 
     print(
@@ -922,6 +1420,14 @@ def main() -> None:
     )
 
     print(
+        "✓ RX 9060 XT reconhecida"
+    )
+
+    print(
+        "✓ RX 9060 XT recebeu BROAD/TIER corretos"
+    )
+
+    print(
         "✓ BROAD continua separando VRAM"
     )
 
@@ -939,6 +1445,14 @@ def main() -> None:
 
     print(
         "✓ VXPRO reconhecida"
+    )
+
+    print(
+        "✓ Evolut reconhecida"
+    )
+
+    print(
+        "✓ Aitek reconhecida"
     )
 
     print(

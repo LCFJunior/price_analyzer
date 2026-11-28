@@ -1,5 +1,7 @@
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterator
 
 
 class Database:
@@ -16,7 +18,8 @@ class Database:
 
         self._create_tables()
 
-    def connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
         connection = sqlite3.connect(
             self.database_path
         )
@@ -27,7 +30,11 @@ class Database:
             "PRAGMA foreign_keys = ON"
         )
 
-        return connection
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
 
     def _create_tables(self) -> None:
         with self.connect() as connection:
@@ -127,3 +134,25 @@ class Database:
                 );
                 """
             )
+
+            price_history_columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(price_history)"
+                ).fetchall()
+            }
+            price_history_migrations = {
+                "effective_price": "REAL",
+                "coupon_offer_price": "REAL",
+                "coupon_offer_discount": "REAL",
+                "coupon_discount": "REAL NOT NULL DEFAULT 0",
+                "coupon_code": "TEXT",
+                "coupon_valid": "INTEGER",
+                "coupon_source": "TEXT",
+            }
+            for column, column_type in price_history_migrations.items():
+                if column not in price_history_columns:
+                    connection.execute(
+                        "ALTER TABLE price_history "
+                        f"ADD COLUMN {column} {column_type}"
+                    )

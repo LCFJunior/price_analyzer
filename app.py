@@ -13,6 +13,8 @@ from database.database import Database
 from database.notification_repository import NotificationRepository
 from database.repository import ProductRepository
 
+from entities.monitoring_target import MonitoringTarget
+
 from entities.batch_monitor_result import (
     BatchMonitorResult,
     TargetMonitorResult,
@@ -39,7 +41,10 @@ from validators.mercadolivre_candidate_validator import (
 )
 
 
-def main() -> None:
+def run_monitoring(
+    targets: list[MonitoringTarget] | None = None,
+    progress_callback=None,
+) -> BatchMonitorResult:
     browser = Browser()
     settings = Settings.load()
 
@@ -49,7 +54,11 @@ def main() -> None:
     try:
         settings.validate_telegram()
 
-        database = Database()
+        from config.paths import get_user_data_directory
+
+        database = Database(
+            str(get_user_data_directory() / "price_monitor.db")
+        )
 
         product_repository = ProductRepository(
             database
@@ -136,24 +145,21 @@ def main() -> None:
             monitor_service
         )
 
-        targets = (
-            get_monitoring_targets()
-        )
+        if targets is None:
+            targets = get_monitoring_targets()
 
         batch_result = batch_service.run(
             targets=targets,
             resend_after_hours=24,
             minimum_price_drop_percent=1.0,
             minimum_score_increase=15,
+            progress_callback=progress_callback,
         )
 
         print_batch_result(
             batch_result
         )
-
-        input(
-            "\nPressione ENTER para finalizar..."
-        )
+        return batch_result
 
     finally:
         if context is not None:

@@ -1,3 +1,5 @@
+import time
+
 from analyzers.opportunity_engine import (
     OpportunityEngine,
 )
@@ -43,6 +45,9 @@ from services.listing_validator import (
 from services.product_classifier import (
     ProductClassifier,
 )
+from services.pricing.effective_price_service import (
+    EffectivePriceService,
+)
 
 from validators.base_candidate_validator import (
     CandidateValidator,
@@ -64,6 +69,7 @@ class MonitorService:
         product_repository: ProductRepository,
         notification_repository: NotificationRepository,
         notifier: TelegramNotifier,
+        effective_price_service: EffectivePriceService | None = None,
     ):
         self.collector = collector
 
@@ -102,6 +108,10 @@ class MonitorService:
         )
 
         self.notifier = notifier
+        self.effective_price_service = (
+            effective_price_service
+            or EffectivePriceService()
+        )
 
     def run(
         self,
@@ -187,26 +197,52 @@ class MonitorService:
             )
         )
 
+        effective_prices_by_product = {
+            product.id: self.effective_price_service.calculate(
+                product=product,
+                coupon_discount=product.coupon_discount,
+                payment_discount=product.payment_discount,
+                shipping_cost=product.shipping_cost,
+                coupon_code=product.coupon_code,
+                coupon_valid=product.coupon_valid,
+                coupon_source=product.coupon_source,
+                coupon_offer_price=(
+                    product.coupon_offer_price
+                ),
+            )
+            for product in relevant_products
+        }
+
         # ======================================================
         # HISTÓRICO ANTES DE SALVAR A OBSERVAÇÃO ATUAL
         # ======================================================
 
-        historical_statistics_by_product = {}
-
-        for product in candidate_products:
-            historical_statistics_by_product[
-                product.id
-            ] = (
-                self.product_repository
-                .get_baseline_statistics(
-                    product_id=(
-                        product.id
-                    ),
-                    marketplace=(
-                        product.marketplace
-                    ),
-                )
+        baseline_started = time.perf_counter()
+        batch_baseline_loader = getattr(
+            self.product_repository,
+            "get_baseline_statistics_many",
+            None,
+        )
+        if callable(batch_baseline_loader):
+            historical_statistics_by_identity = batch_baseline_loader(
+                candidate_products
             )
+        else:
+            # Compatibility with small repository adapters and test doubles.
+            historical_statistics_by_identity = {
+                (product.id, product.marketplace): (
+                    self.product_repository.get_baseline_statistics(
+                        product_id=product.id,
+                        marketplace=product.marketplace,
+                    )
+                )
+                for product in candidate_products
+            }
+        print(
+            "Históricos carregados: "
+            f"{len(candidate_products)} anúncio(s) em "
+            f"{time.perf_counter() - baseline_started:.2f}s\n"
+        )
 
         # ======================================================
         # SALVA OBSERVAÇÃO ATUAL
@@ -215,7 +251,13 @@ class MonitorService:
         saved_observations = (
             self.product_repository
             .save_products(
-                relevant_products
+                relevant_products,
+                effective_prices={
+                    product_id: effective_price.final_price
+                    for product_id, effective_price
+                    in effective_prices_by_product.items()
+                    if effective_price is not None
+                },
             )
         )
 
@@ -241,9 +283,9 @@ class MonitorService:
 
         for product in candidate_products:
             historical_statistics = (
-                historical_statistics_by_product
+                historical_statistics_by_identity
                 .get(
-                    product.id
+                    (product.id, product.marketplace)
                 )
             )
 
@@ -262,6 +304,10 @@ class MonitorService:
                 )
             )
 
+            effective_price = effective_prices_by_product.get(
+                product.id
+            )
+
             opportunity = (
                 self.opportunity_engine
                 .analyze(
@@ -272,6 +318,9 @@ class MonitorService:
                     ),
                     peer_statistics=(
                         peer_statistics
+                    ),
+                    effective_price=(
+                        effective_price
                     ),
                 )
             )

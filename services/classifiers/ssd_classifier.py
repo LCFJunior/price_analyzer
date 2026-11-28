@@ -1,10 +1,8 @@
 import re
 
 from entities.product import Product
-from entities.product_profile import ProductProfile
-
-from services.classifiers.ssd_specs import (
-    SSDSpecifications,
+from entities.product_profile import (
+    ProductProfile,
 )
 from services.classifiers.text_utils import (
     ClassifierTextUtils,
@@ -15,128 +13,66 @@ class SSDClassifier:
     """
     Classificador de SSDs.
 
-    Responsabilidades:
+    Identifica:
 
-    - identificar marca;
-    - identificar modelo;
-    - identificar capacidade;
-    - identificar interface;
-    - identificar geração PCIe;
-    - identificar SSD interno ou externo;
-    - complementar especificações conhecidas;
-    - criar broad_key;
-    - criar tier_key;
-    - criar strict_key;
-    - estimar confiança da identidade.
+    - marca;
+    - modelo;
+    - capacidade;
+    - interface;
+    - geração PCIe;
+    - SSD interno / externo;
+    - form factor;
+    - confiança da identidade;
+    - BROAD / TIER / STRICT.
 
-    O comportamento é propositalmente conservador.
+    Também evita que velocidades como:
 
-    Se não conseguimos identificar a capacidade,
-    o produto não é classificado como SSD para
-    comparação de preços.
+        500MB
+        560MB
+        3500MB/s
+        7400MB/s
+
+    sejam interpretadas como modelos.
     """
 
+    # ==========================================================
+    # MARCAS
+    # ==========================================================
+
     KNOWN_BRANDS = (
-        (
-            "western digital",
-            "WESTERN DIGITAL",
-        ),
-        (
-            "wd black",
-            "WD",
-        ),
-        (
-            "wd green",
-            "WD",
-        ),
-        (
-            "wd blue",
-            "WD",
-        ),
-        (
-            "kingston",
-            "KINGSTON",
-        ),
-        (
-            "samsung",
-            "SAMSUNG",
-        ),
-        (
-            "crucial",
-            "CRUCIAL",
-        ),
-        (
-            "sandisk",
-            "SANDISK",
-        ),
-        (
-            "adata",
-            "ADATA",
-        ),
-        (
-            "xpg",
-            "XPG",
-        ),
-        (
-            "lexar",
-            "LEXAR",
-        ),
-        (
-            "corsair",
-            "CORSAIR",
-        ),
-        (
-            "seagate",
-            "SEAGATE",
-        ),
-        (
-            "teamgroup",
-            "TEAMGROUP",
-        ),
-        (
-            "team group",
-            "TEAMGROUP",
-        ),
-        (
-            "pny",
-            "PNY",
-        ),
-        (
-            "patriot",
-            "PATRIOT",
-        ),
-        (
-            "netac",
-            "NETAC",
-        ),
-        (
-            "hiksemi",
-            "HIKSEMI",
-        ),
-        (
-            "hikvision",
-            "HIKVISION",
-        ),
-        (
-            "kingspec",
-            "KINGSPEC",
-        ),
-        (
-            "mancer",
-            "MANCER",
-        ),
-        (
-            "rise mode",
-            "RISE MODE",
-        ),
-        (
-            "goldenfir",
-            "GOLDENFIR",
-        ),
-        (
-            "umemory",
-            "UMEMORY",
-        ),
+        ("western digital", "WESTERN DIGITAL"),
+        ("wd black", "WD"),
+        ("wd green", "WD"),
+        ("wd blue", "WD"),
+
+        ("kingston", "KINGSTON"),
+        ("samsung", "SAMSUNG"),
+        ("crucial", "CRUCIAL"),
+        ("sandisk", "SANDISK"),
+        ("adata", "ADATA"),
+        ("xpg", "XPG"),
+        ("lexar", "LEXAR"),
+        ("corsair", "CORSAIR"),
+        ("seagate", "SEAGATE"),
+        ("teamgroup", "TEAMGROUP"),
+        ("team group", "TEAMGROUP"),
+        ("pny", "PNY"),
+        ("patriot", "PATRIOT"),
+        ("netac", "NETAC"),
+        ("hiksemi", "HIKSEMI"),
+        ("hikvision", "HIKVISION"),
+        ("kingspec", "KINGSPEC"),
+
+        ("mancer", "MANCER"),
+        ("rise mode", "RISE MODE"),
+
+        # Marcas encontradas nas coletas reais.
+        ("redragon", "REDRAGON"),
+        ("knup", "KNUP"),
+        ("goldenfir", "GOLDENFIR"),
+        ("pholex", "PHOLEX"),
+        ("prodrive", "PRODRIVE"),
+        ("umemory", "UMEMORY"),
     )
 
     BRAND_TERMS_TO_REMOVE = tuple(
@@ -144,9 +80,15 @@ class SSDClassifier:
         for item in KNOWN_BRANDS
     )
 
+    # ==========================================================
+    # PALAVRAS GENÉRICAS
+    # ==========================================================
+
     GENERIC_WORDS = {
         "ssd",
+        "hd",
         "disco",
+        "rigido",
         "estado",
         "solido",
         "interno",
@@ -154,44 +96,56 @@ class SSDClassifier:
         "armazenamento",
         "drive",
         "unidade",
+
         "para",
         "desktop",
         "notebook",
         "computador",
         "pc",
+        "ps5",
+        "playstation",
+        "console",
+        "compatível",
+        "compativel",
+
         "novo",
         "nova",
         "original",
         "gamer",
+
         "alta",
         "velocidade",
+        "rapido",
+        "rapida",
+
         "modelo",
         "cor",
         "negro",
         "preto",
         "cinza",
         "escuro",
-        "rapido",
-        "desempenho",
-        "jogos",
-        "facil",
-        "instalacao",
-        "edicao",
-        "video",
+
+        "leitura",
+        "gravacao",
+        "escrita",
+        "sequencial",
+
+        "ate",
+        "com",
+        "de",
+        "e",
+
+        "interface",
         "portatil",
-        "portable",
     }
 
     INTERFACE_WORDS = {
         "nvme",
         "sata",
-        "sata2",
-        "sata3",
         "pcie",
         "pci",
         "express",
         "usb",
-        "usb3",
     }
 
     MODEL_SUFFIXES = {
@@ -205,23 +159,16 @@ class SSDClassifier:
         "ultra",
     }
 
+    # ==========================================================
+    # REGEX
+    # ==========================================================
+
     CAPACITY_PATTERN = re.compile(
         r"\b"
         r"(\d+(?:[\.,]\d+)?)"
         r"\s*"
         r"(tb|gb)"
         r"\b"
-    )
-
-    KINGSTON_A400_CAPACITY_PATTERN = (
-        re.compile(
-            r"\b"
-            r"sa400s37"
-            r"(?:[/\-\s]?)"
-            r"(\d{3,4})"
-            r"g"
-            r"\b"
-        )
     )
 
     PCIE_PATTERN = re.compile(
@@ -239,6 +186,94 @@ class SSDClassifier:
         r"[a-z0-9\-]+$"
     )
 
+    # ==========================================================
+    # MODELOS CONHECIDOS
+    # ==========================================================
+
+    KNOWN_MODEL_PATTERNS = (
+        # Kingston
+        (
+            r"\bnv3\b",
+            "NV3",
+        ),
+        (
+            r"\ba400\b",
+            "A400",
+        ),
+        (
+            r"\bsa400s37(?:[/\-]?\d+g)?\b",
+            "A400",
+        ),
+
+        # Samsung
+        (
+            r"\b9100\s*pro\b",
+            "9100 PRO",
+        ),
+        (
+            r"\b990\s*pro\b",
+            "990 PRO",
+        ),
+        (
+            r"\b980\s*pro\b",
+            "980 PRO",
+        ),
+        (
+            r"\b970\s*evo\s*plus\b",
+            "970 EVO PLUS",
+        ),
+
+        # Western Digital
+        (
+            r"\bsn850x\b",
+            "SN850X",
+        ),
+        (
+            r"\bsn8100\b",
+            "SN8100",
+        ),
+
+        # Crucial
+        (
+            r"\bp3\s*plus\b",
+            "P3 PLUS",
+        ),
+        (
+            r"\bp3\b",
+            "P3",
+        ),
+        (
+            r"\bt705\b",
+            "T705",
+        ),
+        (
+            r"\bbx500\b",
+            "BX500",
+        ),
+
+        # Lexar
+        (
+            r"\bnm790\b",
+            "NM790",
+        ),
+
+        # ADATA
+        (
+            r"\blegend\s*800\b",
+            "LEGEND 800",
+        ),
+
+        # SanDisk
+        (
+            r"\bsdssde30(?:[-\s][a-z0-9]+)?\b",
+            "SDSSDE30",
+        ),
+    )
+
+    # ==========================================================
+    # API
+    # ==========================================================
+
     def can_classify(
         self,
         product: Product,
@@ -255,7 +290,13 @@ class SSDClassifier:
             )
         )
 
-        # Sem capacidade, não há comparação segura.
+        if capacity is None:
+            capacity = (
+                self._extract_capacity_from_sku(
+                    normalized_title
+                )
+            )
+
         if capacity is None:
             return False
 
@@ -265,20 +306,12 @@ class SSDClassifier:
         ):
             return True
 
-        brand = self._extract_brand(
-            normalized_title
-        )
-
-        if (
-            brand is not None
-            and re.search(
-                r"\b"
-                r"[a-z0-9\-]*"
-                r"ssd"
-                r"[a-z0-9\-]*"
-                r"\b",
-                normalized_title,
-            )
+        # SKUs que possuem "ssd" embutido.
+        if re.search(
+            r"\b"
+            r"[a-z0-9\-]*ssd[a-z0-9\-]*"
+            r"\b",
+            normalized_title,
         ):
             return True
 
@@ -294,8 +327,10 @@ class SSDClassifier:
             )
         )
 
-        brand = self._extract_brand(
-            normalized_title
+        brand = (
+            self._extract_brand(
+                normalized_title
+            )
         )
 
         capacity_data = (
@@ -303,6 +338,13 @@ class SSDClassifier:
                 normalized_title
             )
         )
+
+        if capacity_data is None:
+            capacity_data = (
+                self._extract_capacity_from_sku(
+                    normalized_title
+                )
+            )
 
         capacity_gb = None
         capacity_label = None
@@ -313,9 +355,17 @@ class SSDClassifier:
                 capacity_label,
             ) = capacity_data
 
-        # ======================================================
-        # EXTRAÇÃO DIRETA DO TÍTULO
-        # ======================================================
+        external = (
+            self._extract_external(
+                normalized_title
+            )
+        )
+
+        model = (
+            self._extract_model(
+                normalized_title=normalized_title,
+            )
+        )
 
         interface = (
             self._extract_interface(
@@ -329,76 +379,39 @@ class SSDClassifier:
             )
         )
 
-        model = self._extract_model(
-            normalized_title=(
+        form_factor = (
+            self._extract_form_factor(
                 normalized_title
-            ),
-            brand=brand,
-        )
-
-        external = self._is_external(
-            normalized_title
-        )
-
-        # ======================================================
-        # ESPECIFICAÇÕES CONHECIDAS
-        #
-        # Só complementa dados que não vieram no título.
-        # ======================================================
-
-        known_specification = (
-            SSDSpecifications.get(
-                brand=brand,
-                model=model,
             )
         )
 
-        if (
-            known_specification
-            is not None
-        ):
-            if interface is None:
-                interface = (
-                    known_specification
-                    .interface
-                )
-
-            if pcie_generation is None:
-                pcie_generation = (
-                    known_specification
-                    .pcie_generation
-                )
-
-            if (
-                known_specification
-                .external
-            ):
-                external = True
-
-        # ======================================================
-        # CHAVES
-        # ======================================================
+        (
+            interface,
+            pcie_generation,
+            external,
+            form_factor,
+        ) = self._apply_known_model_specs(
+            model=model,
+            interface=interface,
+            pcie_generation=pcie_generation,
+            external=external,
+            form_factor=form_factor,
+        )
 
         broad_key = (
             self._build_broad_key(
-                interface=interface,
-                capacity_label=(
-                    capacity_label
-                ),
                 external=external,
+                interface=interface,
+                capacity_label=capacity_label,
             )
         )
 
         tier_key = (
             self._build_tier_key(
-                interface=interface,
-                pcie_generation=(
-                    pcie_generation
-                ),
-                capacity_label=(
-                    capacity_label
-                ),
                 external=external,
+                interface=interface,
+                pcie_generation=pcie_generation,
+                capacity_label=capacity_label,
             )
         )
 
@@ -406,9 +419,7 @@ class SSDClassifier:
             self._build_strict_key(
                 brand=brand,
                 model=model,
-                capacity_label=(
-                    capacity_label
-                ),
+                capacity_label=capacity_label,
                 interface=interface,
                 external=external,
             )
@@ -422,17 +433,6 @@ class SSDClassifier:
             )
         )
 
-        form_factor = None
-
-        if (
-            known_specification
-            is not None
-        ):
-            form_factor = (
-                known_specification
-                .form_factor
-            )
-
         return ProductProfile(
             product_id=product.id,
             brand=brand,
@@ -444,20 +444,14 @@ class SSDClassifier:
             strict_key=strict_key,
             category="ssd",
             attributes={
-                "capacity_gb": (
-                    capacity_gb
-                ),
-                "capacity_label": (
-                    capacity_label
-                ),
+                "capacity_gb": capacity_gb,
+                "capacity_label": capacity_label,
                 "interface": interface,
                 "pcie_generation": (
                     pcie_generation
                 ),
                 "external": external,
-                "form_factor": (
-                    form_factor
-                ),
+                "form_factor": form_factor,
                 "identity_confidence": (
                     identity_confidence
                 ),
@@ -474,7 +468,7 @@ class SSDClassifier:
     ) -> str | None:
         for (
             search_term,
-            normalized_brand,
+            brand,
         ) in self.KNOWN_BRANDS:
             if re.search(
                 rf"\b"
@@ -482,9 +476,7 @@ class SSDClassifier:
                 rf"\b",
                 normalized_title,
             ):
-                return (
-                    normalized_brand
-                )
+                return brand
 
         return None
 
@@ -495,108 +487,150 @@ class SSDClassifier:
     def _extract_capacity(
         self,
         normalized_title: str,
-    ) -> tuple[
-        int,
-        str,
-    ] | None:
+    ) -> tuple[int, str] | None:
         match = (
             self.CAPACITY_PATTERN.search(
                 normalized_title
             )
         )
 
-        if match is not None:
-            raw_value = (
-                match.group(1)
-                .replace(
-                    ",",
-                    ".",
-                )
-            )
+        if match is None:
+            return None
 
-            unit = (
-                match.group(2)
-            )
-
-            try:
-                numeric_value = float(
-                    raw_value
-                )
-            except ValueError:
-                numeric_value = 0
-
-            if numeric_value > 0:
-                if unit == "tb":
-                    capacity_gb = int(
-                        numeric_value
-                        * 1000
-                    )
-
-                    if (
-                        numeric_value
-                        .is_integer()
-                    ):
-                        capacity_label = (
-                            f"{int(numeric_value)}tb"
-                        )
-                    else:
-                        capacity_label = (
-                            str(
-                                numeric_value
-                            )
-                            .replace(
-                                ".",
-                                "_",
-                            )
-                            + "tb"
-                        )
-
-                else:
-                    capacity_gb = int(
-                        numeric_value
-                    )
-
-                    capacity_label = (
-                        f"{capacity_gb}gb"
-                    )
-
-                if (
-                    64
-                    <= capacity_gb
-                    <= 16000
-                ):
-                    return (
-                        capacity_gb,
-                        capacity_label,
-                    )
-
-        # Kingston A400 via SKU.
-        a400_match = (
-            self.KINGSTON_A400_CAPACITY_PATTERN
-            .search(
-                normalized_title
+        raw_value = (
+            match.group(1)
+            .replace(
+                ",",
+                ".",
             )
         )
 
-        if a400_match is not None:
-            try:
-                capacity_gb = int(
-                    a400_match.group(1)
-                )
-            except ValueError:
-                return None
+        unit = (
+            match.group(2)
+        )
 
-            if (
-                64
-                <= capacity_gb
-                <= 4000
-            ):
-                return (
-                    capacity_gb,
-                    f"{capacity_gb}gb",
+        try:
+            numeric_value = float(
+                raw_value
+            )
+        except ValueError:
+            return None
+
+        if unit == "tb":
+            capacity_gb = int(
+                numeric_value * 1000
+            )
+
+            if numeric_value.is_integer():
+                capacity_label = (
+                    f"{int(numeric_value)}tb"
                 )
+            else:
+                capacity_label = (
+                    str(
+                        numeric_value
+                    )
+                    .replace(
+                        ".",
+                        "_",
+                    )
+                    + "tb"
+                )
+
+        else:
+            capacity_gb = int(
+                numeric_value
+            )
+
+            capacity_label = (
+                f"{capacity_gb}gb"
+            )
+
+        if (
+            capacity_gb < 64
+            or capacity_gb > 16000
+        ):
+            return None
+
+        return (
+            capacity_gb,
+            capacity_label,
+        )
+
+    # ==========================================================
+    # CAPACIDADE EMBUTIDA NO SKU
+    # ==========================================================
+
+    @staticmethod
+    def _extract_capacity_from_sku(
+        normalized_title: str,
+    ) -> tuple[int, str] | None:
+        patterns = (
+            # Kingston SA400S37480G
+            re.compile(
+                r"\b"
+                r"sa400s37"
+                r"(?:[/\-])?"
+                r"(120|240|480|960)"
+                r"g"
+                r"\b"
+            ),
+
+            # KNUP KP-SS128
+            re.compile(
+                r"\b"
+                r"kp[\-\s]*ss"
+                r"(120|128|240|256|480|512|960)"
+                r"\b"
+            ),
+        )
+
+        for pattern in patterns:
+            match = pattern.search(
+                normalized_title
+            )
+
+            if match is None:
+                continue
+
+            capacity_gb = int(
+                match.group(1)
+            )
+
+            return (
+                capacity_gb,
+                f"{capacity_gb}gb",
+            )
 
         return None
+
+    # ==========================================================
+    # INTERNO / EXTERNO
+    # ==========================================================
+
+    @staticmethod
+    def _extract_external(
+        normalized_title: str,
+    ) -> bool:
+        if re.search(
+            r"\bexterno\b",
+            normalized_title,
+        ):
+            return True
+
+        if (
+            re.search(
+                r"\bportatil\b",
+                normalized_title,
+            )
+            and re.search(
+                r"\busb\b",
+                normalized_title,
+            )
+        ):
+            return True
+
+        return False
 
     # ==========================================================
     # INTERFACE
@@ -606,24 +640,12 @@ class SSDClassifier:
     def _extract_interface(
         normalized_title: str,
     ) -> str | None:
-        sata_patterns = (
+        # SATA primeiro porque existem SSDs M.2 SATA.
+        if re.search(
             r"\bsata\b",
-            r"\bsata\s*ii\b",
-            r"\bsata\s*iii\b",
-            r"\bsata\s*2\b",
-            r"\bsata\s*3\b",
-            r"\bsata2\b",
-            r"\bsata3\b",
-        )
-
-        for pattern in (
-            sata_patterns
+            normalized_title,
         ):
-            if re.search(
-                pattern,
-                normalized_title,
-            ):
-                return "sata"
+            return "sata"
 
         if re.search(
             r"\bnvme\b",
@@ -644,64 +666,15 @@ class SSDClassifier:
             return "nvme"
 
         if re.search(
-            r"\bpci express\b",
+            r"\busb\b",
             normalized_title,
         ):
-            return "nvme"
-
-        # SSD externo USB.
-        usb_patterns = (
-            r"\busb\b",
-            r"\busb\s*3(?:\.\d)?\b",
-            r"\busb3\b",
-            r"\busb-c\b",
-            r"\btype c\b",
-        )
-
-        for pattern in (
-            usb_patterns
-        ):
-            if re.search(
-                pattern,
-                normalized_title,
-            ):
-                return "usb"
+            return "usb"
 
         return None
 
     # ==========================================================
-    # EXTERNO / INTERNO
-    # ==========================================================
-
-    @staticmethod
-    def _is_external(
-        normalized_title: str,
-    ) -> bool:
-        external_patterns = (
-            r"\bssd externo\b",
-            r"\bexterno portatil\b",
-            r"\bexterno portátil\b",
-            r"\bportatil\b",
-            r"\bportable\b",
-            r"\busb 3\b",
-            r"\busb3\b",
-            r"\busb-c\b",
-            r"\btype c\b",
-        )
-
-        for pattern in (
-            external_patterns
-        ):
-            if re.search(
-                pattern,
-                normalized_title,
-            ):
-                return True
-
-        return False
-
-    # ==========================================================
-    # GERAÇÃO PCIe
+    # PCIe
     # ==========================================================
 
     def _extract_pcie_generation(
@@ -752,6 +725,155 @@ class SSDClassifier:
         return None
 
     # ==========================================================
+    # FORM FACTOR
+    # ==========================================================
+
+    @staticmethod
+    def _extract_form_factor(
+        normalized_title: str,
+    ) -> str | None:
+        if re.search(
+            r"\bm[\s\.\-]?2\b",
+            normalized_title,
+        ):
+            return "m2"
+
+        if re.search(
+            r"\b22(?:30|42|60|80)\b",
+            normalized_title,
+        ):
+            return "m2"
+
+        if re.search(
+            r"\b2[\.,]5\b",
+            normalized_title,
+        ):
+            return "2.5"
+
+        return None
+
+    # ==========================================================
+    # ESPECIFICAÇÕES CONHECIDAS
+    # ==========================================================
+
+    @staticmethod
+    def _apply_known_model_specs(
+        *,
+        model: str | None,
+        interface: str | None,
+        pcie_generation: str | None,
+        external: bool,
+        form_factor: str | None,
+    ) -> tuple[
+        str | None,
+        str | None,
+        bool,
+        str | None,
+    ]:
+        if model is None:
+            return (
+                interface,
+                pcie_generation,
+                external,
+                form_factor,
+            )
+
+        known_specs = {
+            "NV3": {
+                "interface": "nvme",
+                "pcie_generation": "4.0",
+                "external": False,
+                "form_factor": "m2",
+            },
+
+            "SN850X": {
+                "interface": "nvme",
+                "pcie_generation": "4.0",
+                "external": False,
+                "form_factor": "m2",
+            },
+
+            "990 PRO": {
+                "interface": "nvme",
+                "pcie_generation": "4.0",
+                "external": False,
+                "form_factor": "m2",
+            },
+
+            "9100 PRO": {
+                "interface": "nvme",
+                "pcie_generation": "5.0",
+                "external": False,
+                "form_factor": "m2",
+            },
+
+            "P3 PLUS": {
+                "interface": "nvme",
+                "pcie_generation": "4.0",
+                "external": False,
+                "form_factor": "m2",
+            },
+
+            "NM790": {
+                "interface": "nvme",
+                "pcie_generation": "4.0",
+                "external": False,
+                "form_factor": "m2",
+            },
+
+            "A400": {
+                "interface": "sata",
+                "pcie_generation": None,
+                "external": False,
+                "form_factor": "2.5",
+            },
+
+            "SDSSDE30": {
+                "interface": "usb",
+                "pcie_generation": None,
+                "external": True,
+                "form_factor": None,
+            },
+        }
+
+        specs = known_specs.get(
+            model
+        )
+
+        if specs is None:
+            return (
+                interface,
+                pcie_generation,
+                external,
+                form_factor,
+            )
+
+        if interface is None:
+            interface = (
+                specs["interface"]
+            )
+
+        if pcie_generation is None:
+            pcie_generation = (
+                specs["pcie_generation"]
+            )
+
+        if specs["external"]:
+            external = True
+
+        if form_factor is None:
+            form_factor = (
+                specs["form_factor"]
+            )
+
+        return (
+            interface,
+            pcie_generation,
+            external,
+            form_factor,
+        )
+
+    # ==========================================================
     # MODELO
     # ==========================================================
 
@@ -759,17 +881,80 @@ class SSDClassifier:
         self,
         *,
         normalized_title: str,
-        brand: str | None,
     ) -> str | None:
-        known_model = (
-            self._extract_known_model(
-                normalized_title
-            )
+        # 1. Modelos conhecidos.
+        for (
+            pattern,
+            model,
+        ) in self.KNOWN_MODEL_PATTERNS:
+            if re.search(
+                pattern,
+                normalized_title,
+            ):
+                return model
+
+        # 2. SKUs estruturados.
+        structured_patterns = (
+            # KNUP KP-SS128
+            (
+                r"\b"
+                r"(kp[\-\s]*ss\d{2,4})"
+                r"\b"
+            ),
+
+            # Crucial CT1000P2SSD8
+            (
+                r"\b"
+                r"(ct\d+[a-z0-9\-]*ssd\d*)"
+                r"\b"
+            ),
+
+            # ProDrive PROSATA301/240G
+            (
+                r"\b"
+                r"(prosata\d+)"
+                r"(?:[/\-]\d+g)?"
+                r"\b"
+            ),
+
+            # Goldenfir T650 / T800
+            (
+                r"\b"
+                r"(t\d{3,4})"
+                r"\b"
+            ),
         )
 
-        if known_model is not None:
-            return known_model
+        for pattern in (
+            structured_patterns
+        ):
+            match = re.search(
+                pattern,
+                normalized_title,
+            )
 
+            if match is None:
+                continue
+
+            candidate = (
+                match.group(1)
+            )
+
+            if not (
+                self._is_invalid_model_token(
+                    candidate
+                )
+            ):
+                return (
+                    candidate
+                    .replace(
+                        " ",
+                        "-",
+                    )
+                    .upper()
+                )
+
+        # 3. Modelos compostos.
         model_patterns = (
             (
                 r"\b"
@@ -802,7 +987,7 @@ class SSDClassifier:
                 normalized_title,
             )
 
-            if match:
+            if match is not None:
                 return (
                     " ".join(
                         match.groups()
@@ -810,31 +995,30 @@ class SSDClassifier:
                     .upper()
                 )
 
-        embedded_model_match = (
-            re.search(
-                r"\b"
-                r"([a-z0-9\-]*"
-                r"ssd"
-                r"[a-z0-9\-]*)"
-                r"\b",
-                normalized_title,
-            )
+        # 4. Tokens contendo SSD.
+        embedded_model_match = re.search(
+            r"\b"
+            r"([a-z0-9\-]*ssd[a-z0-9\-]*)"
+            r"\b",
+            normalized_title,
         )
 
         if embedded_model_match:
             embedded_model = (
-                embedded_model_match
-                .group(1)
+                embedded_model_match.group(1)
             )
 
             if (
-                embedded_model
-                != "ssd"
+                embedded_model != "ssd"
+                and not self._is_invalid_model_token(
+                    embedded_model
+                )
             ):
                 return (
                     embedded_model.upper()
                 )
 
+        # 5. Limpeza do título.
         working_title = (
             normalized_title
         )
@@ -857,119 +1041,71 @@ class SSDClassifier:
             )
         )
 
-        working_title = (
-            self.KINGSTON_A400_CAPACITY_PATTERN
-            .sub(
+        cleanup_patterns = (
+            r"\bssd\b",
+            r"\bm[\s\-\.]?2\b",
+            r"\bnvme\b",
+
+            r"\bsata"
+            r"(?:\s*iii|\s*ii|\s*i)?"
+            r"\b",
+
+            r"\bpcie\b",
+            r"\bpci\s*e\b",
+            r"\bpci\s+express\b",
+
+            r"\bgen\s*[345]"
+            r"(?:x4)?"
+            r"\b",
+
+            r"\b[345]"
+            r"(?:[\.,]0)?"
+            r"x4\b",
+
+            r"\bx4\b",
+
+            r"\b2[\.,]5\b",
+
+            r"\b2280\b",
+            r"\b2260\b",
+            r"\b2242\b",
+            r"\b2230\b",
+        )
+
+        for pattern in (
+            cleanup_patterns
+        ):
+            working_title = re.sub(
+                pattern,
                 " ",
                 working_title,
             )
-        )
 
-        working_title = re.sub(
-            r"\bssd\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\bm[\s\-\.]?2\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\bpcie\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\bpci\s*e\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\bpci express\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\bsata\s*(?:ii|iii|2|3)?\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\bsata[23]\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\bnvme\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\busb(?:\s*3(?:\.\d)?)?\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\busb-c\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\btype c\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\bgen\s*[345](?:x4)?\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\b[345](?:[\.,]0)?x4\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\bx4\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\b\d+\s*"
-            r"(?:mbs|mbps|gbs|gbps)"
-            r"\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
-            r"\b\d+/\d+\b",
-            " ",
-            working_title,
-        )
-
-        working_title = re.sub(
+        # 6. Remove velocidades.
+        speed_patterns = (
             r"\b"
-            r"22(?:30|42|60|80)"
+            r"\d+(?:[\.,]\d+)?"
+            r"\s*"
+            r"(?:mb|mbs|mbps)"
+            r"(?:/s)?"
             r"\b",
-            " ",
-            working_title,
+
+            r"\b"
+            r"\d+(?:[\.,]\d+)?"
+            r"\s*"
+            r"(?:gbs|gbps)"
+            r"(?:/s)?"
+            r"\b",
         )
+
+        for pattern in (
+            speed_patterns
+        ):
+            working_title = re.sub(
+                pattern,
+                " ",
+                working_title,
+            )
 
         working_title = re.sub(
             r"\s+",
@@ -977,64 +1113,27 @@ class SSDClassifier:
             working_title,
         ).strip()
 
-        valid_tokens: list[
-            str
-        ] = []
+        valid_tokens: list[str] = []
 
         for token in (
             working_title.split()
         ):
-            token = token.strip(
-                "-_"
+            token = (
+                token.strip(
+                    "-_"
+                )
             )
 
             if not token:
                 continue
 
-            if (
-                token
-                in self.GENERIC_WORDS
-            ):
+            if token in self.GENERIC_WORDS:
                 continue
 
-            if (
-                token
-                in self.INTERFACE_WORDS
-            ):
+            if token in self.INTERFACE_WORDS:
                 continue
 
-            if re.fullmatch(
-                r"22(?:30|42|60|80)",
-                token,
-            ):
-                continue
-
-            if re.fullmatch(
-                r"gen[345]x4",
-                token,
-            ):
-                continue
-
-            if re.fullmatch(
-                r"[345](?:0)?x4",
-                token,
-            ):
-                continue
-
-            if re.fullmatch(
-                r"x\d+",
-                token,
-            ):
-                continue
-
-            if re.fullmatch(
-                r"\d+"
-                r"(?:mbs|mbps|gbs|gbps)",
-                token,
-            ):
-                continue
-
-            if self._is_technical_token(
+            if self._is_invalid_model_token(
                 token
             ):
                 continue
@@ -1043,14 +1142,19 @@ class SSDClassifier:
                 token
             )
 
+        # 7. Candidato alfanumérico.
         for index, token in enumerate(
             valid_tokens
         ):
             if not (
-                self.ALPHA_NUMERIC_PATTERN
-                .match(
+                self.ALPHA_NUMERIC_PATTERN.match(
                     token
                 )
+            ):
+                continue
+
+            if self._is_invalid_model_token(
+                token
             ):
                 continue
 
@@ -1064,9 +1168,7 @@ class SSDClassifier:
 
             if (
                 next_index
-                < len(
-                    valid_tokens
-                )
+                < len(valid_tokens)
             ):
                 next_token = (
                     valid_tokens[
@@ -1092,92 +1194,79 @@ class SSDClassifier:
         return None
 
     # ==========================================================
-    # MODELOS CONHECIDOS
+    # BLOQUEIO DE FALSO MODELO
     # ==========================================================
 
     @staticmethod
-    def _extract_known_model(
-        normalized_title: str,
-    ) -> str | None:
-        if re.search(
-            r"\ba400\b",
-            normalized_title,
-        ):
-            return "A400"
-
-        if re.search(
-            r"\b"
-            r"sa400s37"
-            r"(?:[/\-\s]?"
-            r"\d{3,4}g)?"
-            r"\b",
-            normalized_title,
-        ):
-            return "A400"
-
-        if re.search(
-            r"\bnv3\b",
-            normalized_title,
-        ):
-            return "NV3"
-
-        if re.search(
-            r"\bbx500\b",
-            normalized_title,
-        ):
-            return "BX500"
-
-        if re.search(
-            r"\bp3\s+plus\b",
-            normalized_title,
-        ):
-            return "P3 PLUS"
-
-        if re.search(
-            r"\bsn850x\b",
-            normalized_title,
-        ):
-            return "SN850X"
-
-        if re.search(
-            r"\bsn8100\b",
-            normalized_title,
-        ):
-            return "SN8100"
-
-        if re.search(
-            r"\bnm790\b",
-            normalized_title,
-        ):
-            return "NM790"
-
-        return None
-
-    # ==========================================================
-    # TOKENS TÉCNICOS
-    # ==========================================================
-
-    @staticmethod
-    def _is_technical_token(
+    def _is_invalid_model_token(
         token: str,
     ) -> bool:
-        patterns = (
-            r"x\d+",
-            r"gen[345]x\d+",
-            r"sata[23]",
-            r"[345]x\d+",
-            r"[345]0x\d+",
-            r"usb\d+",
+        normalized_token = (
+            token.lower()
+            .strip(
+                "-_"
+            )
         )
 
-        for pattern in (
-            patterns
+        if not normalized_token:
+            return True
+
+        if normalized_token in {
+            "ps5",
+            "ps4",
+            "xbox",
+            "pc",
+            "notebook",
+        }:
+            return True
+
+        # Velocidades.
+        if re.fullmatch(
+            r"\d+(?:[\.,]\d+)?"
+            r"(?:mb|mbs|mbps|gbs|gbps)",
+            normalized_token,
         ):
-            if re.fullmatch(
-                pattern,
-                token,
-            ):
-                return True
+            return True
+
+        # Número puro.
+        if re.fullmatch(
+            r"\d+",
+            normalized_token,
+        ):
+            return True
+
+        # M2.
+        if re.fullmatch(
+            r"m2",
+            normalized_token,
+        ):
+            return True
+
+        # 2230 / 2242 / 2260 / 2280.
+        if re.fullmatch(
+            r"22(?:30|42|60|80)",
+            normalized_token,
+        ):
+            return True
+
+        # Gen4x4 etc.
+        if re.fullmatch(
+            r"gen[345]x4",
+            normalized_token,
+        ):
+            return True
+
+        if re.fullmatch(
+            r"[345](?:0)?x4",
+            normalized_token,
+        ):
+            return True
+
+        if re.fullmatch(
+            r"x\d+",
+            normalized_token,
+        ):
+            return True
 
         return False
 
@@ -1211,40 +1300,88 @@ class SSDClassifier:
         return "muito_baixa"
 
     # ==========================================================
-    # BROAD KEY
+    # BROAD
     # ==========================================================
 
     @staticmethod
     def _build_broad_key(
         *,
+        external: bool,
         interface: str | None,
         capacity_label: str | None,
-        external: bool,
     ) -> str | None:
         if capacity_label is None:
             return None
 
+        location = (
+            "externo"
+            if external
+            else "interno"
+        )
+
+        interface_key = (
+            interface
+            if interface is not None
+            else "interface_desconhecida"
+        )
+
+        return (
+            f"ssd_{location}_"
+            f"{interface_key}_"
+            f"{capacity_label}"
+        )
+
+    # ==========================================================
+    # TIER
+    # ==========================================================
+
+    @staticmethod
+    def _build_tier_key(
+        *,
+        external: bool,
+        interface: str | None,
+        pcie_generation: str | None,
+        capacity_label: str | None,
+    ) -> str | None:
+        if (
+            capacity_label is None
+            or interface is None
+        ):
+            return None
+
+        location = (
+            "externo"
+            if external
+            else "interno"
+        )
+
         parts = [
             "ssd",
+            location,
+            interface,
         ]
 
-        if external:
-            parts.append(
-                "externo"
-            )
-        else:
-            parts.append(
-                "interno"
+        if (
+            interface == "nvme"
+            and pcie_generation is not None
+        ):
+            generation_number = (
+                pcie_generation
+                .split(".")[0]
             )
 
-        if interface is not None:
             parts.append(
-                interface
+                f"gen{generation_number}"
             )
+
+        elif interface in {
+            "sata",
+            "usb",
+        }:
+            pass
+
         else:
-            parts.append(
-                "interface_desconhecida"
-            )
+            return None
 
         parts.append(
             capacity_label
@@ -1255,66 +1392,7 @@ class SSDClassifier:
         )
 
     # ==========================================================
-    # TIER KEY
-    # ==========================================================
-
-    @staticmethod
-    def _build_tier_key(
-        *,
-        interface: str | None,
-        pcie_generation: str | None,
-        capacity_label: str | None,
-        external: bool,
-    ) -> str | None:
-        if (
-            capacity_label is None
-            or interface is None
-        ):
-            return None
-
-        prefix = (
-            "ssd_externo"
-            if external
-            else "ssd_interno"
-        )
-
-        if interface == "nvme":
-            if (
-                pcie_generation
-                is None
-            ):
-                return None
-
-            generation_number = (
-                pcie_generation
-                .split(".")[0]
-            )
-
-            return (
-                f"{prefix}_"
-                f"nvme_"
-                f"gen{generation_number}_"
-                f"{capacity_label}"
-            )
-
-        if interface == "sata":
-            return (
-                f"{prefix}_"
-                f"sata_"
-                f"{capacity_label}"
-            )
-
-        if interface == "usb":
-            return (
-                f"{prefix}_"
-                f"usb_"
-                f"{capacity_label}"
-            )
-
-        return None
-
-    # ==========================================================
-    # STRICT KEY
+    # STRICT
     # ==========================================================
 
     @staticmethod
@@ -1337,11 +1415,9 @@ class SSDClassifier:
             ClassifierTextUtils.slug(
                 brand
             ),
-
             ClassifierTextUtils.slug(
                 model
             ),
-
             capacity_label,
         ]
 

@@ -17,6 +17,7 @@ from entities.product import (
 from entities.product_profile import (
     ProductProfile,
 )
+from entities.effective_price import EffectivePrice
 
 
 class PromotionEngine:
@@ -67,15 +68,31 @@ class PromotionEngine:
         peer_statistics: (
             PeerPriceStatistics | None
         ),
+        effective_price: EffectivePrice | None = None,
     ) -> Opportunity:
         score = 0
 
         reasons: list[str] = []
 
-        if (
-            product.price is None
-            or product.price <= 0
-        ):
+        analysis_price = (
+            effective_price.final_price
+            if effective_price is not None
+            and effective_price.final_price > 0
+            else product.price
+        )
+        unconfirmed_coupon_signal = bool(
+            effective_price is not None
+            and effective_price.coupon_valid is None
+            and effective_price.coupon_offer_price is not None
+            and product.price is not None
+            and 0 < effective_price.coupon_offer_price < product.price
+        )
+        if unconfirmed_coupon_signal:
+            # Sinal condicional para encontrar a oferta; não altera preço
+            # efetivo persistido nem o usado pelo BugEngine.
+            analysis_price = effective_price.coupon_offer_price
+
+        if analysis_price is None or analysis_price <= 0:
             return self._normal_result(
                 product=product,
                 reasons=[
@@ -91,6 +108,7 @@ class PromotionEngine:
             product=product,
             statistics=statistics,
             reasons=reasons,
+            analysis_price=analysis_price,
         )
 
         # ======================================================
@@ -103,7 +121,19 @@ class PromotionEngine:
                 peer_statistics
             ),
             reasons=reasons,
+            analysis_price=analysis_price,
         )
+
+        if effective_price is not None:
+            score += self._score_effective_price(
+                effective_price=effective_price,
+                reasons=reasons,
+            )
+        if unconfirmed_coupon_signal:
+            reasons.append(
+                "Comparação considera preço com cupom indicado; "
+                "elegibilidade ainda não confirmada"
+            )
 
         # ======================================================
         # DESCONTO INFORMADO PELO MARKETPLACE
@@ -213,6 +243,8 @@ class PromotionEngine:
                 score
             )
         )
+        if unconfirmed_coupon_signal and confidence in {"alta", "muito alta"}:
+            confidence = "media"
 
         return Opportunity(
             product=product,
@@ -225,6 +257,7 @@ class PromotionEngine:
                 opportunity_type
             ),
             confidence=confidence,
+            effective_price=effective_price,
         )
 
     def _score_history(
@@ -233,6 +266,7 @@ class PromotionEngine:
         product: Product,
         statistics: PriceStatistics | None,
         reasons: list[str],
+        analysis_price: float | None = None,
     ) -> int:
         if statistics is None:
             reasons.append(
@@ -258,14 +292,14 @@ class PromotionEngine:
         if (
             statistics.median_price is None
             or statistics.median_price <= 0
-            or product.price is None
+            or (analysis_price is None and product.price is None)
         ):
             return 0
 
         historical_drop = (
             (
                 statistics.median_price
-                - product.price
+                - (analysis_price if analysis_price is not None else product.price)
             )
             / statistics.median_price
             * 100
@@ -317,16 +351,17 @@ class PromotionEngine:
             PeerPriceStatistics | None
         ),
         reasons: list[str],
+        analysis_price: float | None = None,
     ) -> int:
         if (
             peer_statistics is None
-            or product.price is None
+            or (analysis_price is None and product.price is None)
             or peer_statistics.median_price <= 0
         ):
             return 0
 
         if (
-            product.price
+            (analysis_price if analysis_price is not None else product.price)
             >= peer_statistics.median_price
         ):
             return 0
@@ -334,7 +369,7 @@ class PromotionEngine:
         peer_drop = (
             (
                 peer_statistics.median_price
-                - product.price
+                - (analysis_price if analysis_price is not None else product.price)
             )
             / peer_statistics.median_price
             * 100
@@ -451,6 +486,54 @@ class PromotionEngine:
             return 5
 
         return 0
+
+    @staticmethod
+    def _score_effective_price(
+        *,
+        effective_price: EffectivePrice,
+        reasons: list[str],
+    ) -> int:
+        score = 0
+
+        if effective_price.has_confirmed_coupon:
+            percentage = (
+                effective_price.coupon_discount
+                / effective_price.listed_price
+                * 100
+                if effective_price.listed_price > 0
+                else 0
+            )
+            if percentage >= 20:
+                score += 7
+            elif percentage >= 10:
+                score += 5
+            elif percentage >= 5:
+                score += 3
+
+            reasons.append("Cupom confirmado aplicado")
+            reasons.append(
+                f"Economia com cupom: R$ "
+                f"{effective_price.coupon_discount:.2f}"
+            )
+            if effective_price.coupon_code:
+                reasons.append(
+                    f"Cupom: {effective_price.coupon_code}"
+                )
+
+        if effective_price.payment_discount > 0:
+            score += 2
+            reasons.append(
+                "Desconto adicional por forma de pagamento: "
+                f"R$ {effective_price.payment_discount:.2f}"
+            )
+
+        if effective_price.final_price < effective_price.listed_price:
+            reasons.append(
+                f"Preço efetivo final: R$ "
+                f"{effective_price.final_price:.2f}"
+            )
+
+        return min(score, 9)
 
     @staticmethod
     def _score_advertised_discount(

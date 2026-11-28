@@ -3,8 +3,10 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 
+from config.paths import get_application_directory
 
-load_dotenv()
+
+load_dotenv(get_application_directory() / ".env")
 
 
 @dataclass(frozen=True)

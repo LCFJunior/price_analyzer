@@ -26,7 +26,7 @@ def create_product(
         old_price=None,
         discount=None,
         installments=None,
-        seller="Loja Teste",
+        seller=f"Loja {product_id}",
         official_store=False,
         full=False,
         shipping=None,
@@ -54,6 +54,8 @@ def create_profile(
         broad_key=(
             "ssd_nvme_1tb"
         ),
+
+        tier_key=None,
 
         strict_key=(
             "kingston_nv3_1tb_nvme"
@@ -305,13 +307,13 @@ def main() -> None:
     assert (
         national_statistics
         .comparison_scope
-        == "mesma_marca_nacional"
+        == "modelo_exato_nacional"
     )
 
     assert (
         international_statistics
         .comparison_scope
-        == "mesma_marca_internacional"
+        == "modelo_exato_internacional"
     )
 
     # Internacional barato não pode

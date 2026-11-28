@@ -23,6 +23,8 @@ statistics = PriceStatistics(
     minimum_price=4500.0,
     maximum_price=5500.0,
     average_price=5000.0,
+    median_price=5000.0,
+    standard_deviation=300.0,
     previous_price=5100.0,
 )
 

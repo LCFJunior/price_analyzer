@@ -33,6 +33,9 @@ from entities.search_rule import (
 from services.listing_validator import (
     ListingValidator,
 )
+from services.candidate_selector import (
+    CandidateSelector,
+)
 from services.monitor_service import (
     MonitorService,
 )
@@ -99,7 +102,7 @@ class FakeCollector:
             create_product(
                 product_id="BUG001",
                 title=(
-                    "Placa de Vídeo PNY "
+                    "Placa de Vídeo ASUS Prime OC "
                     "RTX 5070 12GB"
                 ),
                 price=900.0,
@@ -220,7 +223,7 @@ def create_product(
         old_price=None,
         discount=None,
         installments=None,
-        seller="Loja Teste",
+        seller=f"Loja {product_id}",
         official_store=official_store,
         full=full,
         shipping="Frete grátis",
@@ -297,6 +300,10 @@ def main() -> None:
                 ProductClassifier()
             ),
 
+            candidate_selector=(
+                CandidateSelector()
+            ),
+
             peer_analyzer=(
                 PeerPriceAnalyzer(
                     minimum_strict_peers=2,
@@ -341,8 +348,6 @@ def main() -> None:
         search_query="RTX 5070",
 
         relevance_rule=rule,
-
-        candidate_rule=rule,
 
         resend_after_hours=24,
 

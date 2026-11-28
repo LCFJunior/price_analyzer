@@ -1,17 +1,22 @@
 from pathlib import Path
 
+from analyzers.bug_engine import BugEngine
+from analyzers.opportunity_engine import OpportunityEngine
 from analyzers.peer_price_analyzer import (
     PeerPriceAnalyzer,
 )
-from analyzers.price_analyzer import PriceAnalyzer
 from analyzers.product_filter import ProductFilter
+from analyzers.promotion_engine import PromotionEngine
 from database.database import Database
 from database.notification_repository import (
     NotificationRepository,
 )
 from database.repository import ProductRepository
 from entities.product import Product
+from entities.candidate_validation import CandidateValidationResult
 from entities.search_rule import SearchRule
+from services.candidate_selector import CandidateSelector
+from services.listing_validator import ListingValidator
 from services.monitor_service import MonitorService
 from services.product_classifier import ProductClassifier
 
@@ -75,6 +80,14 @@ class FakeNotifier:
         return True
 
 
+class FakeCandidateValidator:
+    def validate(self, product: Product) -> CandidateValidationResult:
+        return CandidateValidationResult(
+            status="valid",
+            reasons=("Teste local.",),
+        )
+
+
 def create_product(
     product_id: str,
     title: str,
@@ -114,14 +127,20 @@ def main() -> None:
     service = MonitorService(
         collector=FakeCollector(),
         product_filter=ProductFilter(),
+        listing_validator=ListingValidator(),
+        candidate_validator=FakeCandidateValidator(),
         classifier=ProductClassifier(),
+        candidate_selector=CandidateSelector(),
         peer_analyzer=PeerPriceAnalyzer(
             minimum_strict_peers=2,
             minimum_broad_peers=4,
         ),
-        price_analyzer=PriceAnalyzer(
-            notification_threshold=70,
-            minimum_history_observations=3,
+        opportunity_engine=OpportunityEngine(
+            bug_engine=BugEngine(),
+            promotion_engine=PromotionEngine(
+                notification_threshold=70,
+                minimum_history_observations=3,
+            ),
         ),
         product_repository=ProductRepository(
             database
@@ -152,7 +171,6 @@ def main() -> None:
     result = service.run(
         search_query="RTX 5070",
         relevance_rule=rule,
-        candidate_rule=rule,
     )
 
     print("=" * 80)

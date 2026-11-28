@@ -57,7 +57,11 @@ class NotificationRepository:
             )
 
         price_drop = self._calculate_price_drop(
-            current_price=product.price,
+            current_price=(
+                opportunity.effective_price.final_price
+                if opportunity.effective_price is not None
+                else product.price
+            ),
             previous_price=last_notification.price,
         )
 
@@ -137,7 +141,11 @@ class NotificationRepository:
                 (
                     product.id,
                     product.marketplace,
-                    product.price,
+                    (
+                        opportunity.effective_price.final_price
+                        if opportunity.effective_price is not None
+                        else product.price
+                    ),
                     opportunity.score,
                     opportunity.opportunity_type,
                     opportunity.confidence,

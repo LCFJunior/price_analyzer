@@ -6,7 +6,24 @@ O PriceMonitor coleta anúncios do Mercado Livre, normaliza e classifica os prod
 
 O objetivo do projeto é ir além do percentual de desconto informado pelo marketplace, utilizando dados históricos e comparação entre produtos equivalentes para decidir se uma oferta realmente representa uma oportunidade.
 
+
+## Aplicativo para Windows
+
+O projeto inclui uma interface desktop inicial com identidade visual, indicador de estado, intervalo configurável, botões para iniciar e parar e painel de atividade. Ao iniciar, o app executa imediatamente os alvos configurados e repete a coleta no intervalo selecionado em segundos (3.600 segundos por padrão, mínimo de 60). Os alvos GPU, CPU e SSD podem ser selecionados individualmente; intervalo e seleção ficam salvos neste computador. A janela mostra o alvo atual, contadores atualizados a cada busca e o último resumo salvo ao reabrir. A aba Produtos analisados lista os anúncios da rodada, permite buscar por nome, tipo ou identificador, filtrar pelo tipo de oportunidade, ordenar por preço ou score e exportar os resultados visíveis para CSV; também é possível abrir o link com duplo clique. O primeiro resultado é selecionado automaticamente. O histórico é consultado no SQLite em modo somente leitura e pode ser filtrado pelos últimos 7, 30 ou 90 dias, ou por todo o período (até 200 observações exibidas), com gráfico, mínimo, máximo e preço mais recente. Tanto a lista quanto o histórico exibido podem ser exportados para CSV, compatível com planilhas em português. A parada é cooperativa: se houver uma coleta em andamento, ela termina antes do encerramento. O trabalho roda em segundo plano para manter a janela responsiva.
+
+Para abrir durante o desenvolvimento, execute:
+
+    .\.venv\Scripts\python.exe desktop.py
+
+Para gerar a versão Windows em uma pasta distribuível, execute:
+
+    .\build_windows.ps1
+
+O executável ficará em dist\PriceMonitor\PriceMonitor.exe. A primeira compilação instala as dependências de build. O computador de destino precisa ter o Google Chrome instalado. Para habilitar Telegram, crie um arquivo .env ao lado do executável usando .env.example como modelo. Banco e perfil do Chrome ficam em %LOCALAPPDATA%\PriceMonitor, fora da pasta do programa.
+
 > **Status atual:** sistema funcional de monitoramento e análise de preços para o Mercado Livre, com classificação técnica de produtos, histórico próprio, comparação hierárquica entre anúncios equivalentes, deduplicação comercial por vendedor e detecção inteligente de oportunidades.
+
+O pipeline de análise aceita preço efetivo com cupom confirmado e também usa ofertas com cupom ainda não confirmado como sinal condicional de oportunidade. A interface desktop é o painel privado do operador; os alertas aprovados são destinados aos usuários pelo Telegram.
 
 ---
 
@@ -32,6 +49,16 @@ Para isso, o sistema considera diferentes fontes de informação:
 - confiança na identificação do produto.
 
 A partir dessas informações, o sistema calcula uma pontuação e decide se determinado anúncio representa uma oportunidade relevante.
+
+## Preço efetivo e cupons
+
+`Product` pode carregar valor, código, origem e estado de validação do cupom, além de descontos de pagamento e frete. `EffectivePriceService` calcula o total, mas só subtrai o cupom quando `coupon_valid=True`. Um cupom desconhecido ou inválido não reduz o preço.
+
+O `MonitorService` monta o preço efetivo e o encaminha pelo `OpportunityEngine` ao `PromotionEngine`. Um cupom confirmado altera o preço efetivo usado na análise. Quando o card informa um valor ou percentual com cupom, mas a elegibilidade é desconhecida, o motor compara esse valor condicional com histórico e anúncios equivalentes para não perder uma oferta potencial. Esse sinal não acrescenta pontos por si só, limita a confiança do alerta a média e não altera o preço efetivo, o histórico financeiro ou a análise do `BugEngine`. Alertas deixam explícito que a elegibilidade não foi confirmada. Cada observação guarda separadamente o preço indicado, o desconto estimado, a origem e o estado de confirmação.
+
+O coletor lê o preço “com Cupom” pelo seletor .poly-component__coupons .poly-coupons__pill e interpreta tanto valores em reais quanto percentuais quando apresentados. O log informa quantas ofertas foram observadas e as identifica como não confirmadas. A extração dos campos dos cards ocorre em uma única avaliação DOM por busca, reduzindo chamadas de automação por produto; o tempo de leitura fica registrado no painel de atividade. A consulta dos baselines históricos também usa lotes de anúncios em uma conexão SQLite, com tempo registrado separadamente.
+
+Essa separação é necessária porque as [regras oficiais de promoções do Mercado Livre](https://www.mercadolivre.com.br/l/promocoes) indicam que cupons podem depender do CPF, dos itens elegíveis, do período de uso e de ativação. O preço do card não comprova que o desconto se aplica a qualquer comprador. Por isso, a oferta pode ajudar a localizar uma oportunidade condicional, mas aparece identificada no alerta, não muda o preço salvo e não é apresentada como economia garantida. O card também não fornece necessariamente código ou condições completas.
 
 ---
 
@@ -1040,6 +1067,7 @@ BugEngine
 
 fluxo completo de promoção
 controle de notificações
+integração do MonitorService com preço de cupom e histórico SQLite
 ```
 
 Exemplos:
@@ -1058,6 +1086,7 @@ python test_repository_baseline.py
 
 python test_promotion_engine.py
 python test_promotion_flow.py
+python -m unittest test_effective_price_pipeline -v
 ```
 
 Os testes utilizam verificações automáticas com `assert` para impedir regressões durante a evolução do sistema.

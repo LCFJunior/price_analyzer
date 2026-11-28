@@ -22,7 +22,7 @@ def create_product(
         old_price=None,
         discount=None,
         installments=None,
-        seller="Loja Teste",
+        seller=f"Loja {product_id}",
         official_store=False,
         full=False,
         shipping="Frete grátis",

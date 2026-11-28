@@ -1,9 +1,22 @@
 from analyzers.peer_price_analyzer import (
     PeerPriceStatistics,
 )
-from database.repository import PriceStatistics
-from entities.opportunity import Opportunity
-from entities.product import Product
+
+from database.repository import (
+    PriceStatistics,
+)
+
+from entities.effective_price import (
+    EffectivePrice,
+)
+
+from entities.opportunity import (
+    Opportunity,
+)
+
+from entities.product import (
+    Product,
+)
 
 
 class PriceAnalyzer:
@@ -25,26 +38,43 @@ class PriceAnalyzer:
         product: Product,
         statistics: PriceStatistics | None = None,
         peer_statistics: PeerPriceStatistics | None = None,
+        effective_price: EffectivePrice | None = None,
     ) -> Opportunity:
         reasons: list[str] = []
 
+        analysis_price = (
+            self._get_analysis_price(
+                product=product,
+                effective_price=effective_price,
+            )
+        )
+
         historical_score = (
             self._analyze_historical_price(
-                product=product,
+                analysis_price=analysis_price,
                 statistics=statistics,
                 reasons=reasons,
             )
         )
 
-        peer_score = self._analyze_peer_price(
-            product=product,
-            peer_statistics=peer_statistics,
-            reasons=reasons,
+        peer_score = (
+            self._analyze_peer_price(
+                analysis_price=analysis_price,
+                peer_statistics=peer_statistics,
+                reasons=reasons,
+            )
         )
 
         commercial_score = (
             self._analyze_advertised_discount(
                 product=product,
+                reasons=reasons,
+            )
+        )
+
+        effective_price_score = (
+            self._analyze_effective_price(
+                effective_price=effective_price,
                 reasons=reasons,
             )
         )
@@ -56,24 +86,33 @@ class PriceAnalyzer:
             )
         )
 
-        data_score = self._analyze_product_data(
-            product=product,
-            reasons=reasons,
+        data_score = (
+            self._analyze_product_data(
+                product=product,
+                reasons=reasons,
+            )
         )
 
         score = (
             historical_score
             + peer_score
             + commercial_score
+            + effective_price_score
             + reliability_score
             + data_score
         )
 
-        score = max(0, min(score, 100))
+        score = max(
+            0,
+            min(
+                score,
+                100,
+            ),
+        )
 
         opportunity_type, confidence = (
             self._classify_opportunity(
-                product=product,
+                analysis_price=analysis_price,
                 statistics=statistics,
                 peer_statistics=peer_statistics,
                 score=score,
@@ -84,20 +123,51 @@ class PriceAnalyzer:
             product=product,
             score=score,
             should_notify=(
-                score >= self.notification_threshold
+                score
+                >= self.notification_threshold
             ),
             reasons=reasons,
-            opportunity_type=opportunity_type,
+            opportunity_type=(
+                opportunity_type
+            ),
             confidence=confidence,
         )
 
+    # ==========================================================
+    # PREÇO USADO NA ANÁLISE
+    # ==========================================================
+
+    @staticmethod
+    def _get_analysis_price(
+        *,
+        product: Product,
+        effective_price: EffectivePrice | None,
+    ) -> float | None:
+        if (
+            effective_price is not None
+            and effective_price.final_price > 0
+        ):
+            return (
+                effective_price.final_price
+            )
+
+        return product.price
+
+    # ==========================================================
+    # HISTÓRICO
+    # ==========================================================
+
     def _analyze_historical_price(
         self,
-        product: Product,
+        *,
+        analysis_price: float | None,
         statistics: PriceStatistics | None,
         reasons: list[str],
     ) -> int:
-        if product.price is None:
+        if (
+            analysis_price is None
+            or analysis_price <= 0
+        ):
             return 0
 
         if statistics is None:
@@ -105,6 +175,7 @@ class PriceAnalyzer:
                 "Produto ainda não possui "
                 "histórico anterior"
             )
+
             return 0
 
         if (
@@ -117,11 +188,12 @@ class PriceAnalyzer:
                 f"{self.minimum_history_observations} "
                 "observações"
             )
+
             return 0
 
         median_drop = (
             self._calculate_drop_percentage(
-                current_price=product.price,
+                current_price=analysis_price,
                 reference_price=(
                     statistics.median_price
                 ),
@@ -130,7 +202,7 @@ class PriceAnalyzer:
 
         average_drop = (
             self._calculate_drop_percentage(
-                current_price=product.price,
+                current_price=analysis_price,
                 reference_price=(
                     statistics.average_price
                 ),
@@ -139,7 +211,7 @@ class PriceAnalyzer:
 
         minimum_drop = (
             self._calculate_drop_percentage(
-                current_price=product.price,
+                current_price=analysis_price,
                 reference_price=(
                     statistics.minimum_price
                 ),
@@ -148,18 +220,20 @@ class PriceAnalyzer:
 
         previous_drop = (
             self._calculate_drop_percentage(
-                current_price=product.price,
+                current_price=analysis_price,
                 reference_price=(
                     statistics.previous_price
                 ),
             )
         )
 
-        score = self._score_drop(
-            drop=median_drop,
-            label="mediana histórica",
-            reasons=reasons,
-            maximum_score=80,
+        score = (
+            self._score_drop(
+                drop=median_drop,
+                label="mediana histórica",
+                reasons=reasons,
+                maximum_score=80,
+            )
         )
 
         if (
@@ -170,6 +244,7 @@ class PriceAnalyzer:
                 "Preço abaixo da média histórica: "
                 f"{average_drop:.1f}%"
             )
+
             score += 5
 
         if (
@@ -181,6 +256,7 @@ class PriceAnalyzer:
                 f"{minimum_drop:.1f}% abaixo "
                 "do mínimo anterior"
             )
+
             score += 10
 
         if (
@@ -191,18 +267,28 @@ class PriceAnalyzer:
                 "Queda desde a última coleta: "
                 f"{previous_drop:.1f}%"
             )
+
             score += 5
 
-        return min(score, 85)
+        return min(
+            score,
+            85,
+        )
+
+    # ==========================================================
+    # PEERS
+    # ==========================================================
 
     @staticmethod
     def _analyze_peer_price(
-        product: Product,
+        *,
+        analysis_price: float | None,
         peer_statistics: PeerPriceStatistics | None,
         reasons: list[str],
     ) -> int:
         if (
-            product.price is None
+            analysis_price is None
+            or analysis_price <= 0
             or peer_statistics is None
         ):
             return 0
@@ -210,72 +296,152 @@ class PriceAnalyzer:
         drop = (
             PriceAnalyzer
             ._calculate_drop_percentage(
-                current_price=product.price,
+                current_price=analysis_price,
                 reference_price=(
                     peer_statistics.median_price
                 ),
             )
         )
 
-        if drop is None or drop < 10:
+        if (
+            drop is None
+            or drop < 10
+        ):
             return 0
 
         scope_label = (
-            "da mesma marca"
-            if (
-                peer_statistics.comparison_scope
-                == "mesma_marca"
+            PriceAnalyzer
+            ._get_peer_scope_label(
+                peer_statistics
             )
-            else "do mesmo grupo"
         )
 
         if drop >= 60:
             reasons.append(
                 "Preço extremamente abaixo "
-                f"dos anúncios {scope_label}: "
+                f"{scope_label}: "
                 f"{drop:.1f}%"
             )
+
             return 80
 
         if drop >= 45:
             reasons.append(
                 "Preço muito abaixo "
-                f"dos anúncios {scope_label}: "
+                f"{scope_label}: "
                 f"{drop:.1f}%"
             )
+
             return 70
 
         if drop >= 35:
             reasons.append(
                 "Preço fortemente abaixo "
-                f"dos anúncios {scope_label}: "
+                f"{scope_label}: "
                 f"{drop:.1f}%"
             )
+
             return 55
 
         if drop >= 25:
             reasons.append(
                 "Preço bem abaixo "
-                f"dos anúncios {scope_label}: "
+                f"{scope_label}: "
                 f"{drop:.1f}%"
             )
+
             return 40
 
         if drop >= 15:
             reasons.append(
                 "Preço abaixo "
-                f"dos anúncios {scope_label}: "
+                f"{scope_label}: "
                 f"{drop:.1f}%"
             )
+
             return 20
 
         reasons.append(
             "Preço moderadamente abaixo "
-            f"dos anúncios {scope_label}: "
+            f"{scope_label}: "
             f"{drop:.1f}%"
         )
 
         return 8
+
+    @staticmethod
+    def _get_peer_scope_label(
+        peer_statistics: PeerPriceStatistics,
+    ) -> str:
+        scope = (
+            peer_statistics.comparison_scope
+        )
+
+        if (
+            scope
+            == "modelo_exato_nacional"
+        ):
+            return (
+                "dos anúncios do mesmo modelo"
+            )
+
+        if (
+            scope
+            == "modelo_exato_internacional"
+        ):
+            return (
+                "dos anúncios internacionais "
+                "do mesmo modelo"
+            )
+
+        if (
+            scope
+            == "mesmo_tier_nacional"
+        ):
+            return (
+                "dos produtos da mesma "
+                "classe técnica"
+            )
+
+        if (
+            scope
+            == "mesmo_tier_internacional"
+        ):
+            return (
+                "dos produtos internacionais "
+                "da mesma classe técnica"
+            )
+
+        if (
+            scope
+            == "grupo_geral_nacional"
+        ):
+            return (
+                "dos produtos do mesmo "
+                "grupo geral"
+            )
+
+        if (
+            scope
+            == "grupo_geral_internacional"
+        ):
+            return (
+                "dos produtos internacionais "
+                "do mesmo grupo geral"
+            )
+
+        if scope == "mesma_marca":
+            return (
+                "dos anúncios da mesma marca"
+            )
+
+        return (
+            "dos anúncios equivalentes"
+        )
+
+    # ==========================================================
+    # SCORE DE QUEDA
+    # ==========================================================
 
     @staticmethod
     def _score_drop(
@@ -289,50 +455,85 @@ class PriceAnalyzer:
 
         if drop >= 60:
             reasons.append(
-                f"Preço extremamente abaixo "
-                f"da {label}: {drop:.1f}%"
+                "Preço extremamente abaixo "
+                f"da {label}: "
+                f"{drop:.1f}%"
             )
-            return min(80, maximum_score)
+
+            return min(
+                80,
+                maximum_score,
+            )
 
         if drop >= 45:
             reasons.append(
-                f"Preço muito abaixo da "
-                f"{label}: {drop:.1f}%"
+                "Preço muito abaixo da "
+                f"{label}: "
+                f"{drop:.1f}%"
             )
-            return min(70, maximum_score)
+
+            return min(
+                70,
+                maximum_score,
+            )
 
         if drop >= 35:
             reasons.append(
-                f"Preço fortemente abaixo "
-                f"da {label}: {drop:.1f}%"
+                "Preço fortemente abaixo "
+                f"da {label}: "
+                f"{drop:.1f}%"
             )
-            return min(60, maximum_score)
+
+            return min(
+                60,
+                maximum_score,
+            )
 
         if drop >= 25:
             reasons.append(
-                f"Preço bem abaixo da "
-                f"{label}: {drop:.1f}%"
+                "Preço bem abaixo da "
+                f"{label}: "
+                f"{drop:.1f}%"
             )
-            return min(50, maximum_score)
+
+            return min(
+                50,
+                maximum_score,
+            )
 
         if drop >= 15:
             reasons.append(
-                f"Preço abaixo da "
-                f"{label}: {drop:.1f}%"
+                "Preço abaixo da "
+                f"{label}: "
+                f"{drop:.1f}%"
             )
-            return min(35, maximum_score)
+
+            return min(
+                35,
+                maximum_score,
+            )
 
         if drop >= 8:
             reasons.append(
-                f"Queda moderada contra "
-                f"a {label}: {drop:.1f}%"
+                "Queda moderada contra "
+                f"a {label}: "
+                f"{drop:.1f}%"
             )
-            return min(20, maximum_score)
+
+            return min(
+                20,
+                maximum_score,
+            )
 
         return 0
 
+    # ==========================================================
+    # DESCONTO ANUNCIADO
+    # ==========================================================
+
     @staticmethod
     def _analyze_advertised_discount(
+        *,
         product: Product,
         reasons: list[str],
     ) -> int:
@@ -340,7 +541,9 @@ class PriceAnalyzer:
             PriceAnalyzer
             ._calculate_drop_percentage(
                 current_price=product.price,
-                reference_price=product.old_price,
+                reference_price=(
+                    product.old_price
+                ),
             )
         )
 
@@ -352,6 +555,7 @@ class PriceAnalyzer:
                 "Desconto anunciado muito "
                 f"elevado: {discount:.1f}%"
             )
+
             return 10
 
         if discount >= 40:
@@ -359,6 +563,7 @@ class PriceAnalyzer:
                 "Desconto anunciado elevado: "
                 f"{discount:.1f}%"
             )
+
             return 7
 
         if discount >= 25:
@@ -366,12 +571,114 @@ class PriceAnalyzer:
                 "Bom desconto anunciado: "
                 f"{discount:.1f}%"
             )
+
             return 4
 
         return 0
 
+    # ==========================================================
+    # PREÇO EFETIVO / CUPOM
+    # ==========================================================
+
+    @staticmethod
+    def _analyze_effective_price(
+        *,
+        effective_price: EffectivePrice | None,
+        reasons: list[str],
+    ) -> int:
+        if effective_price is None:
+            return 0
+
+        score = 0
+
+        if (
+            effective_price.has_confirmed_coupon
+        ):
+            reasons.append(
+                "Cupom confirmado aplicado"
+            )
+
+            coupon_percentage = (
+                PriceAnalyzer
+                ._calculate_discount_percentage(
+                    discount=(
+                        effective_price
+                        .coupon_discount
+                    ),
+                    reference_price=(
+                        effective_price
+                        .listed_price
+                    ),
+                )
+            )
+
+            if coupon_percentage >= 20:
+                score += 7
+
+            elif coupon_percentage >= 10:
+                score += 5
+
+            elif coupon_percentage >= 5:
+                score += 3
+
+            reasons.append(
+                "Economia com cupom: "
+                f"R$ "
+                f"{effective_price.coupon_discount:.2f}"
+            )
+
+            if effective_price.coupon_code:
+                reasons.append(
+                    "Cupom: "
+                    f"{effective_price.coupon_code}"
+                )
+
+        if (
+            effective_price.payment_discount
+            > 0
+        ):
+            reasons.append(
+                "Desconto adicional por "
+                "forma de pagamento: "
+                f"R$ "
+                f"{effective_price.payment_discount:.2f}"
+            )
+
+            score += 2
+
+        if (
+            effective_price.shipping_cost
+            > 0
+        ):
+            reasons.append(
+                "Frete considerado no preço "
+                "efetivo: "
+                f"R$ "
+                f"{effective_price.shipping_cost:.2f}"
+            )
+
+        if (
+            effective_price.final_price
+            < effective_price.listed_price
+        ):
+            reasons.append(
+                "Preço efetivo final: "
+                f"R$ "
+                f"{effective_price.final_price:.2f}"
+            )
+
+        return min(
+            score,
+            9,
+        )
+
+    # ==========================================================
+    # CONFIABILIDADE COMERCIAL
+    # ==========================================================
+
     @staticmethod
     def _analyze_reliability(
+        *,
         product: Product,
         reasons: list[str],
     ) -> int:
@@ -381,28 +688,40 @@ class PriceAnalyzer:
             reasons.append(
                 "Produto vendido por loja oficial"
             )
+
             score += 5
 
         if product.full:
             reasons.append(
                 "Produto enviado pelo FULL"
             )
+
             score += 3
 
         if product.shipping:
-            shipping = product.shipping.lower()
+            shipping = (
+                product.shipping.lower()
+            )
 
             if (
                 "grátis" in shipping
                 or "gratis" in shipping
             ):
-                reasons.append("Frete grátis")
+                reasons.append(
+                    "Frete grátis"
+                )
+
                 score += 2
 
         return score
 
+    # ==========================================================
+    # QUALIDADE DOS DADOS
+    # ==========================================================
+
     @staticmethod
     def _analyze_product_data(
+        *,
         product: Product,
         reasons: list[str],
     ) -> int:
@@ -415,25 +734,33 @@ class PriceAnalyzer:
             reasons.append(
                 "Produto sem preço válido"
             )
+
             penalty -= 50
 
         if not product.id:
             reasons.append(
                 "Produto sem identificador válido"
             )
+
             penalty -= 10
 
         if not product.link:
             reasons.append(
                 "Produto sem link válido"
             )
+
             penalty -= 20
 
         return penalty
 
+    # ==========================================================
+    # CLASSIFICAÇÃO DA OPORTUNIDADE
+    # ==========================================================
+
     def _classify_opportunity(
         self,
-        product: Product,
+        *,
+        analysis_price: float | None,
         statistics: PriceStatistics | None,
         peer_statistics: PeerPriceStatistics | None,
         score: int,
@@ -442,34 +769,43 @@ class PriceAnalyzer:
         peer_drop = None
 
         if (
-            statistics is not None
+            analysis_price is not None
+            and statistics is not None
             and statistics.observations
             >= self.minimum_history_observations
         ):
             historical_drop = (
                 self._calculate_drop_percentage(
-                    current_price=product.price,
+                    current_price=analysis_price,
                     reference_price=(
                         statistics.median_price
                     ),
                 )
             )
 
-        if peer_statistics is not None:
+        if (
+            analysis_price is not None
+            and peer_statistics is not None
+        ):
             peer_drop = (
                 self._calculate_drop_percentage(
-                    current_price=product.price,
+                    current_price=analysis_price,
                     reference_price=(
                         peer_statistics.median_price
                     ),
                 )
             )
 
-        historical_drop = historical_drop or 0
-        peer_drop = peer_drop or 0
+        historical_drop = (
+            historical_drop
+            or 0
+        )
 
-        # Erro de preço pode ser identificado por histórico
-        # ou por uma diferença extrema frente ao mercado.
+        peer_drop = (
+            peer_drop
+            or 0
+        )
+
         if (
             historical_drop >= 45
             or peer_drop >= 45
@@ -479,16 +815,12 @@ class PriceAnalyzer:
                 "muito alta",
             )
 
-        # Só chamamos de queda histórica quando a queda
-        # realmente veio do histórico do próprio anúncio.
         if historical_drop >= 25:
             return (
                 "queda_historica",
                 "alta",
             )
 
-        # Diferenças relevantes contra o mercado são promoções,
-        # não quedas históricas.
         if (
             peer_drop >= 15
             or historical_drop >= 10
@@ -503,6 +835,10 @@ class PriceAnalyzer:
             "normal",
             "baixa",
         )
+
+    # ==========================================================
+    # CÁLCULOS
+    # ==========================================================
 
     @staticmethod
     def _calculate_drop_percentage(
@@ -521,7 +857,10 @@ class PriceAnalyzer:
         ):
             return None
 
-        if current_price >= reference_price:
+        if (
+            current_price
+            >= reference_price
+        ):
             return 0.0
 
         return round(
@@ -530,6 +869,27 @@ class PriceAnalyzer:
                     reference_price
                     - current_price
                 )
+                / reference_price
+            )
+            * 100,
+            2,
+        )
+
+    @staticmethod
+    def _calculate_discount_percentage(
+        *,
+        discount: float,
+        reference_price: float,
+    ) -> float:
+        if (
+            discount <= 0
+            or reference_price <= 0
+        ):
+            return 0.0
+
+        return round(
+            (
+                discount
                 / reference_price
             )
             * 100,

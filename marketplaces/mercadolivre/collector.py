@@ -1,14 +1,66 @@
 import re
+import time
 import unicodedata
 
 from playwright.sync_api import Locator, Page
 
 from entities.product import Product
 from services.product_factory import ProductFactory
+from utils.money import Money
 
 
 class MercadoLivreCollector:
     CARD_SELECTOR = "li.ui-search-layout__item"
+    CARD_DATA_SCRIPT = """
+        card => {
+            const first = (...selectors) => {
+                for (const selector of selectors) {
+                    const element = card.querySelector(selector);
+                    if (element) return element;
+                }
+                return null;
+            };
+            const text = element => {
+                const value = element?.innerText?.trim();
+                return value || null;
+            };
+            const title = first('.poly-component__title');
+            const picture = first(
+                '.poly-component__picture',
+                "img[data-testid='picture']",
+                'img'
+            );
+            const values = (...selectors) => {
+                const result = [];
+                for (const element of card.querySelectorAll(selectors.join(','))) {
+                    result.push(element.getAttribute('aria-label') || '');
+                    result.push(element.getAttribute('title') || '');
+                }
+                return result.filter(Boolean);
+            };
+            return {
+                title: text(title),
+                link: title?.getAttribute('href') || null,
+                image_url: picture?.getAttribute('src')
+                    || picture?.getAttribute('data-src') || null,
+                current_price: text(first('.poly-price__amount')),
+                old_price: text(first('.andes-money-amount--previous')),
+                discount: text(first('.poly-price__discount-polylabel')),
+                installments: text(first('.poly-price__installments')),
+                seller: text(first('.poly-component__seller')),
+                shipping: text(first('.poly-component__shipping-v2')),
+                coupon_text: text(first(
+                    '.poly-component__coupons .poly-coupons__pill'
+                )),
+                official_store: Boolean(first(
+                    ".poly-component__seller svg[aria-label='Loja oficial']"
+                )),
+                full: Boolean(first("svg[aria-label='Enviado pelo FULL']")),
+                card_text: card.innerText || '',
+                accessibility_labels: values('[aria-label]', '[title]'),
+            };
+        }
+    """
 
     INTERNATIONAL_TERMS = (
         "internacional",
@@ -46,11 +98,21 @@ class MercadoLivreCollector:
             timeout=30_000,
         )
 
-        cards = self.page.locator(
-            self.CARD_SELECTOR
-        )
+        cards = self.page.locator(self.CARD_SELECTOR)
+        parsing_started = time.perf_counter()
+        try:
+            card_data = cards.evaluate_all(
+                f"cards => cards.map(({self.CARD_DATA_SCRIPT}))"
+            )
+        except Exception as error:
+            print(
+                "Leitura rápida dos cards indisponível; "
+                "usando extração individual: "
+                f"{type(error).__name__}: {error}"
+            )
+            card_data = None
 
-        total = cards.count()
+        total = len(card_data) if card_data is not None else cards.count()
 
         print(
             f"{total} produtos encontrados.\n"
@@ -61,11 +123,11 @@ class MercadoLivreCollector:
         international_count = 0
 
         for index in range(total):
-            card = cards.nth(index)
-
             try:
-                product = self._parse_card(
-                    card
+                product = (
+                    self._product_from_card_data(card_data[index])
+                    if card_data is not None
+                    else self._parse_card(cards.nth(index))
                 )
 
                 if (
@@ -88,6 +150,12 @@ class MercadoLivreCollector:
                     f"{error}"
                 )
 
+        print(
+            "Leitura e interpretação dos cards: "
+            f"{time.perf_counter() - parsing_started:.2f}s "
+            f"({total} card(s))\n"
+        )
+
         if international_count > 0:
             print(
                 "Anúncios internacionais "
@@ -95,89 +163,32 @@ class MercadoLivreCollector:
                 f"{international_count}\n"
             )
 
+        coupon_offer_count = sum(
+            product.coupon_offer_price is not None
+            for product in products
+        )
+        print(
+            "Preços com cupom exibidos nos cards: "
+            f"{coupon_offer_count} "
+            "(não confirmados)\n"
+        )
+
         return products
 
     def _parse_card(
         self,
         card: Locator,
     ) -> Product:
-        title = self._safe_text(
-            card,
-            ".poly-component__title",
+        return self._product_from_card_data(
+            card.evaluate(self.CARD_DATA_SCRIPT)
         )
 
-        link = self._safe_attribute(
-            card,
-            ".poly-component__title",
-            "href",
-        )
-
-        image_url = self._safe_attribute(
-            card,
-            ".poly-component__picture",
-            "src",
-        )
-
-        if not image_url:
-            image_url = (
-                self._safe_attribute(
-                    card,
-                    "img[data-testid='picture']",
-                    "src",
-                )
-            )
-
-        current_price = self._safe_text(
-            card,
-            ".poly-price__amount",
-        )
-
-        old_price = self._safe_text(
-            card,
-            ".andes-money-amount--previous",
-        )
-
-        discount = self._safe_text(
-            card,
-            ".poly-price__discount-polylabel",
-        )
-
-        installments = self._safe_text(
-            card,
-            ".poly-price__installments",
-        )
-
-        seller = self._safe_text(
-            card,
-            ".poly-component__seller",
-        )
-
-        shipping = self._safe_text(
-            card,
-            ".poly-component__shipping-v2",
-        )
-
-        official_store = (
-            card.locator(
-                ".poly-component__seller "
-                "svg[aria-label='Loja oficial']"
-            ).count()
-            > 0
-        )
-
-        full = (
-            card.locator(
-                "svg[aria-label='Enviado pelo FULL']"
-            ).count()
-            > 0
-        )
-
-        international = (
-            self._is_international(
-                card
-            )
-        )
-
+    def _product_from_card_data(
+        self,
+        data: dict,
+    ) -> Product:
+        title = data.get("title")
+        link = data.get("link")
         product_id = (
             self._extract_product_id(
                 link
@@ -187,92 +198,88 @@ class MercadoLivreCollector:
         product = ProductFactory.create(
             marketplace="Mercado Livre",
             title=title,
-            price=current_price,
-            old_price=old_price,
-            discount=discount,
-            installments=installments,
-            seller=seller,
-            official_store=official_store,
-            full=full,
-            shipping=shipping,
+            price=data.get("current_price"),
+            old_price=data.get("old_price"),
+            discount=data.get("discount"),
+            installments=data.get("installments"),
+            seller=data.get("seller"),
+            official_store=data.get("official_store", False),
+            full=data.get("full", False),
+            shipping=data.get("shipping"),
             link=link or "",
-            image_url=image_url,
+            image_url=data.get("image_url"),
             product_id=product_id,
         )
 
         # Não precisamos alterar ProductFactory agora.
         product.international = (
-            international
+            self._is_international_data(data)
         )
+
+        product.coupon_offer_price = (
+            self._parse_coupon_offer_price(
+                coupon_text=data.get("coupon_text"),
+                listed_price=product.price,
+            )
+        )
+        if product.coupon_offer_price is not None:
+            product.coupon_valid = None
+            product.coupon_source = (
+                "mercado_livre_search_card"
+            )
 
         return product
 
-    def _is_international(
-        self,
-        card: Locator,
-    ) -> bool:
-        """
-        Detecta se o próprio card do produto contém
-        indicação de compra internacional.
+    def _is_international_data(self, data: dict) -> bool:
+        text = " ".join((
+            str(data.get("card_text") or ""),
+            " ".join(data.get("accessibility_labels") or []),
+        ))
+        normalized_text = self._normalize_text(text)
+        return any(
+            self._normalize_text(term) in normalized_text
+            for term in self.INTERNATIONAL_TERMS
+        )
 
-        Usamos somente o conteúdo daquele card,
-        nunca o texto da página inteira.
-        """
-
-        try:
-            card_text = card.inner_text(
-                timeout=2_000
-            )
-        except Exception:
-            card_text = ""
+    @staticmethod
+    def _parse_coupon_offer_price(
+        *,
+        coupon_text: str | None,
+        listed_price: float | None,
+    ) -> float | None:
+        if (
+            not coupon_text
+            or listed_price is None
+            or listed_price <= 0
+        ):
+            return None
 
         normalized_text = (
-            self._normalize_text(
-                card_text
+            MercadoLivreCollector._normalize_text(
+                coupon_text
             )
         )
+        if "cupom" not in normalized_text:
+            return None
 
-        for term in (
-            self.INTERNATIONAL_TERMS
+        if "r$" in normalized_text:
+            offer_price = Money.parse(coupon_text)
+        else:
+            percentage_match = re.search(r"(\d+(?:[.,]\d+)?)\s*%", normalized_text)
+            if percentage_match is None:
+                return None
+            percentage = float(percentage_match.group(1).replace(",", "."))
+            if not 0 < percentage < 100:
+                return None
+            offer_price = listed_price * (1 - percentage / 100)
+        if (
+            offer_price is None
+            or offer_price <= 0
+            or offer_price >= listed_price
         ):
-            normalized_term = (
-                self._normalize_text(
-                    term
-                )
-            )
+            return None
 
-            if (
-                normalized_term
-                in normalized_text
-            ):
-                return True
-
-        # ------------------------------------------------------
-        # Tentativas adicionais usando elementos com atributos
-        # acessíveis.
-        # ------------------------------------------------------
-
-        possible_selectors = (
-            "[aria-label*='Internacional']",
-            "[aria-label*='internacional']",
-            "[title*='Internacional']",
-            "[title*='internacional']",
-        )
-
-        for selector in possible_selectors:
-            try:
-                if (
-                    card.locator(
-                        selector
-                    ).count()
-                    > 0
-                ):
-                    return True
-
-            except Exception:
-                continue
-
-        return False
+        return offer_price
 
     @staticmethod
     def _normalize_text(
@@ -303,52 +310,6 @@ class MercadoLivreCollector:
         )
 
         return normalized.strip()
-
-    @staticmethod
-    def _safe_text(
-        container: Locator,
-        selector: str,
-    ) -> str | None:
-        locator = container.locator(
-            selector
-        )
-
-        if locator.count() == 0:
-            return None
-
-        try:
-            return (
-                locator.first.inner_text(
-                    timeout=2_000
-                )
-            )
-
-        except Exception:
-            return None
-
-    @staticmethod
-    def _safe_attribute(
-        container: Locator,
-        selector: str,
-        attribute: str,
-    ) -> str | None:
-        locator = container.locator(
-            selector
-        )
-
-        if locator.count() == 0:
-            return None
-
-        try:
-            return (
-                locator.first.get_attribute(
-                    attribute,
-                    timeout=2_000,
-                )
-            )
-
-        except Exception:
-            return None
 
     @staticmethod
     def _extract_product_id(

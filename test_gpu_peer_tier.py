@@ -89,7 +89,6 @@ def print_statistics(
         print(
             "Nenhuma referência encontrada."
         )
-
         return
 
     print(
@@ -205,7 +204,7 @@ def main() -> None:
         ),
 
         # ======================================================
-        # RTX 5060 TI 8GB
+        # RTX 5060 TI
         # ======================================================
 
         create_product(
@@ -229,43 +228,192 @@ def main() -> None:
         ),
 
         # ======================================================
-        # RTX 3050 6GB
+        # RTX 5050 8GB
         # ======================================================
 
         create_product(
-            product_id="3050_6_A",
-            title="MSI RTX 3050 6GB",
-            price=1300.0,
+            product_id="5050A",
+            title=(
+                "MSI RTX 5050 "
+                "Shadow 2X 8GB"
+            ),
+            price=1899.0,
             seller="Loja I",
         ),
 
         create_product(
-            product_id="3050_6_B",
-            title="Palit RTX 3050 6GB",
-            price=1350.0,
+            product_id="5050B",
+            title=(
+                "Gigabyte RTX 5050 "
+                "Windforce 8GB"
+            ),
+            price=1999.0,
             seller="Loja J",
         ),
 
-        # ======================================================
-        # RTX 3050 8GB
-        # ======================================================
-
         create_product(
-            product_id="3050_8_A",
-            title="PCYes RTX 3050 8GB",
-            price=1750.0,
+            product_id="5050C",
+            title=(
+                "PNY RTX 5050 "
+                "Dual Fan 8GB"
+            ),
+            price=1949.0,
             seller="Loja K",
         ),
 
+        # ======================================================
+        # RX 9060 XT 16GB
+        # ======================================================
+
         create_product(
-            product_id="3050_8_B",
-            title="ASUS RTX 3050 8GB",
-            price=1850.0,
+            product_id="9060XTA",
+            title=(
+                "ASRock RX 9060 XT "
+                "16GB"
+            ),
+            price=3399.0,
             seller="Loja L",
+        ),
+
+        create_product(
+            product_id="9060XTB",
+            title=(
+                "Sapphire RX 9060 XT "
+                "16GB"
+            ),
+            price=3499.0,
+            seller="Loja M",
+        ),
+
+        create_product(
+            product_id="9060XTC",
+            title=(
+                "PowerColor RX 9060 XT "
+                "16GB"
+            ),
+            price=3449.0,
+            seller="Loja N",
+        ),
+
+        # ======================================================
+        # GTX 750 TI 4GB
+        # ======================================================
+
+        create_product(
+            product_id="750TIA",
+            title=(
+                "Aitek GTX 750 Ti "
+                "4GB"
+            ),
+            price=499.0,
+            seller="Loja O",
+        ),
+
+        create_product(
+            product_id="750TIB",
+            title=(
+                "Revenger GTX 750 Ti "
+                "4GB"
+            ),
+            price=549.0,
+            seller="Loja P",
+        ),
+
+        create_product(
+            product_id="750TIC",
+            title=(
+                "Generic GTX 750 Ti "
+                "4GB"
+            ),
+            price=529.0,
+            seller="Loja Q",
+        ),
+
+        # ======================================================
+        # GTX 550 TI 4GB
+        # ======================================================
+
+        create_product(
+            product_id="550TIA",
+            title=(
+                "GTX 550 Ti 4GB"
+            ),
+            price=299.0,
+            seller="Loja R",
+        ),
+
+        create_product(
+            product_id="550TIB",
+            title=(
+                "GTX 550 Ti 4GB"
+            ),
+            price=319.0,
+            seller="Loja S",
+        ),
+
+        # ======================================================
+        # GT 610 2GB
+        # ======================================================
+
+        create_product(
+            product_id="GT610A",
+            title=(
+                "Evolut GT 610 "
+                "2GB"
+            ),
+            price=169.0,
+            seller="Loja T",
+        ),
+
+        create_product(
+            product_id="GT610B",
+            title=(
+                "GT 610 2GB"
+            ),
+            price=179.0,
+            seller="Loja U",
+        ),
+
+        create_product(
+            product_id="GT610C",
+            title=(
+                "GT 610 2GB"
+            ),
+            price=189.0,
+            seller="Loja V",
+        ),
+
+        # ======================================================
+        # GT 705 2GB
+        #
+        # Serve para garantir que GT 610 não mistura com GT 705.
+        # ======================================================
+
+        create_product(
+            product_id="GT705A",
+            title=(
+                "Revenger GT 705 "
+                "2GB"
+            ),
+            price=259.0,
+            seller="Loja W",
+        ),
+
+        create_product(
+            product_id="GT705B",
+            title=(
+                "GT 705 2GB"
+            ),
+            price=269.0,
+            seller="Loja X",
         ),
     ]
 
     profiles = {
+        # ======================================================
+        # RTX 5060
+        # ======================================================
+
         "VENTUS001": create_gpu_profile(
             product_id="VENTUS001",
             brand="MSI",
@@ -413,6 +561,10 @@ def main() -> None:
             gpu_vendor="NVIDIA",
         ),
 
+        # ======================================================
+        # RTX 5060 TI
+        # ======================================================
+
         "5060TI001": create_gpu_profile(
             product_id="5060TI001",
             brand="MSI",
@@ -452,72 +604,321 @@ def main() -> None:
             gpu_vendor="NVIDIA",
         ),
 
-        "3050_6_A": create_gpu_profile(
-            product_id="3050_6_A",
+        # ======================================================
+        # RTX 5050
+        # ======================================================
+
+        "5050A": create_gpu_profile(
+            product_id="5050A",
             brand="MSI",
-            model="RTX 3050",
-            memory_gb=6,
-            broad_key=(
-                "gpu_nvidia_"
-                "30_50_standard_6gb"
-            ),
-            tier_key=(
-                "gpu_nvidia_"
-                "rtx_3050_6gb"
-            ),
-            strict_key=None,
-            variant=None,
-            gpu_vendor="NVIDIA",
-        ),
-
-        "3050_6_B": create_gpu_profile(
-            product_id="3050_6_B",
-            brand="PALIT",
-            model="RTX 3050",
-            memory_gb=6,
-            broad_key=(
-                "gpu_nvidia_"
-                "30_50_standard_6gb"
-            ),
-            tier_key=(
-                "gpu_nvidia_"
-                "rtx_3050_6gb"
-            ),
-            strict_key=None,
-            variant=None,
-            gpu_vendor="NVIDIA",
-        ),
-
-        "3050_8_A": create_gpu_profile(
-            product_id="3050_8_A",
-            brand="PCYES",
-            model="RTX 3050",
+            model="RTX 5050",
             memory_gb=8,
             broad_key=(
                 "gpu_nvidia_"
-                "30_50_standard_8gb"
+                "50_50_standard_8gb"
             ),
             tier_key=(
                 "gpu_nvidia_"
-                "rtx_3050_8gb"
+                "rtx_5050_8gb"
+            ),
+            strict_key=(
+                "msi_rtx_5050_"
+                "shadow_2x_8gb"
+            ),
+            variant="shadow 2x",
+            gpu_vendor="NVIDIA",
+        ),
+
+        "5050B": create_gpu_profile(
+            product_id="5050B",
+            brand="GIGABYTE",
+            model="RTX 5050",
+            memory_gb=8,
+            broad_key=(
+                "gpu_nvidia_"
+                "50_50_standard_8gb"
+            ),
+            tier_key=(
+                "gpu_nvidia_"
+                "rtx_5050_8gb"
+            ),
+            strict_key=(
+                "gigabyte_rtx_5050_"
+                "windforce_8gb"
+            ),
+            variant="windforce",
+            gpu_vendor="NVIDIA",
+        ),
+
+        "5050C": create_gpu_profile(
+            product_id="5050C",
+            brand="PNY",
+            model="RTX 5050",
+            memory_gb=8,
+            broad_key=(
+                "gpu_nvidia_"
+                "50_50_standard_8gb"
+            ),
+            tier_key=(
+                "gpu_nvidia_"
+                "rtx_5050_8gb"
+            ),
+            strict_key=(
+                "pny_rtx_5050_"
+                "dual_fan_8gb"
+            ),
+            variant="dual fan",
+            gpu_vendor="NVIDIA",
+        ),
+
+        # ======================================================
+        # RX 9060 XT
+        # ======================================================
+
+        "9060XTA": create_gpu_profile(
+            product_id="9060XTA",
+            brand="ASROCK",
+            model="RX 9060 XT",
+            memory_gb=16,
+            broad_key=(
+                "gpu_amd_"
+                "9000_60_xt_16gb"
+            ),
+            tier_key=(
+                "gpu_amd_"
+                "rx_9060_xt_16gb"
+            ),
+            strict_key=None,
+            variant=None,
+            gpu_vendor="AMD",
+        ),
+
+        "9060XTB": create_gpu_profile(
+            product_id="9060XTB",
+            brand="SAPPHIRE",
+            model="RX 9060 XT",
+            memory_gb=16,
+            broad_key=(
+                "gpu_amd_"
+                "9000_60_xt_16gb"
+            ),
+            tier_key=(
+                "gpu_amd_"
+                "rx_9060_xt_16gb"
+            ),
+            strict_key=None,
+            variant=None,
+            gpu_vendor="AMD",
+        ),
+
+        "9060XTC": create_gpu_profile(
+            product_id="9060XTC",
+            brand="POWERCOLOR",
+            model="RX 9060 XT",
+            memory_gb=16,
+            broad_key=(
+                "gpu_amd_"
+                "9000_60_xt_16gb"
+            ),
+            tier_key=(
+                "gpu_amd_"
+                "rx_9060_xt_16gb"
+            ),
+            strict_key=None,
+            variant=None,
+            gpu_vendor="AMD",
+        ),
+
+        # ======================================================
+        # GTX 750 TI
+        # ======================================================
+
+        "750TIA": create_gpu_profile(
+            product_id="750TIA",
+            brand="AITEK",
+            model="GTX 750 Ti",
+            memory_gb=4,
+            broad_key=(
+                "gpu_nvidia_"
+                "700_50_ti_4gb"
+            ),
+            tier_key=(
+                "gpu_nvidia_"
+                "gtx_750_ti_4gb"
             ),
             strict_key=None,
             variant=None,
             gpu_vendor="NVIDIA",
         ),
 
-        "3050_8_B": create_gpu_profile(
-            product_id="3050_8_B",
-            brand="ASUS",
-            model="RTX 3050",
-            memory_gb=8,
+        "750TIB": create_gpu_profile(
+            product_id="750TIB",
+            brand="REVENGER",
+            model="GTX 750 Ti",
+            memory_gb=4,
             broad_key=(
                 "gpu_nvidia_"
-                "30_50_standard_8gb"
+                "700_50_ti_4gb"
             ),
             tier_key=(
                 "gpu_nvidia_"
-                "rtx_3050_8gb"
+                "gtx_750_ti_4gb"
+            ),
+            strict_key=None,
+            variant=None,
+            gpu_vendor="NVIDIA",
+        ),
+
+        "750TIC": create_gpu_profile(
+            product_id="750TIC",
+            brand=None,
+            model="GTX 750 Ti",
+            memory_gb=4,
+            broad_key=(
+                "gpu_nvidia_"
+                "700_50_ti_4gb"
+            ),
+            tier_key=(
+                "gpu_nvidia_"
+                "gtx_750_ti_4gb"
+            ),
+            strict_key=None,
+            variant=None,
+            gpu_vendor="NVIDIA",
+        ),
+
+        # ======================================================
+        # GTX 550 TI
+        # ======================================================
+
+        "550TIA": create_gpu_profile(
+            product_id="550TIA",
+            brand=None,
+            model="GTX 550 Ti",
+            memory_gb=4,
+            broad_key=(
+                "gpu_nvidia_"
+                "500_50_ti_4gb"
+            ),
+            tier_key=(
+                "gpu_nvidia_"
+                "gtx_550_ti_4gb"
+            ),
+            strict_key=None,
+            variant=None,
+            gpu_vendor="NVIDIA",
+        ),
+
+        "550TIB": create_gpu_profile(
+            product_id="550TIB",
+            brand=None,
+            model="GTX 550 Ti",
+            memory_gb=4,
+            broad_key=(
+                "gpu_nvidia_"
+                "500_50_ti_4gb"
+            ),
+            tier_key=(
+                "gpu_nvidia_"
+                "gtx_550_ti_4gb"
+            ),
+            strict_key=None,
+            variant=None,
+            gpu_vendor="NVIDIA",
+        ),
+
+        # ======================================================
+        # GT 610
+        # ======================================================
+
+        "GT610A": create_gpu_profile(
+            product_id="GT610A",
+            brand="EVOLUT",
+            model="GT 610",
+            memory_gb=2,
+            broad_key=(
+                "gpu_nvidia_"
+                "600_10_standard_2gb"
+            ),
+            tier_key=(
+                "gpu_nvidia_"
+                "gt_610_2gb"
+            ),
+            strict_key=None,
+            variant=None,
+            gpu_vendor="NVIDIA",
+        ),
+
+        "GT610B": create_gpu_profile(
+            product_id="GT610B",
+            brand=None,
+            model="GT 610",
+            memory_gb=2,
+            broad_key=(
+                "gpu_nvidia_"
+                "600_10_standard_2gb"
+            ),
+            tier_key=(
+                "gpu_nvidia_"
+                "gt_610_2gb"
+            ),
+            strict_key=None,
+            variant=None,
+            gpu_vendor="NVIDIA",
+        ),
+
+        "GT610C": create_gpu_profile(
+            product_id="GT610C",
+            brand=None,
+            model="GT 610",
+            memory_gb=2,
+            broad_key=(
+                "gpu_nvidia_"
+                "600_10_standard_2gb"
+            ),
+            tier_key=(
+                "gpu_nvidia_"
+                "gt_610_2gb"
+            ),
+            strict_key=None,
+            variant=None,
+            gpu_vendor="NVIDIA",
+        ),
+
+        # ======================================================
+        # GT 705
+        # ======================================================
+
+        "GT705A": create_gpu_profile(
+            product_id="GT705A",
+            brand="REVENGER",
+            model="GT 705",
+            memory_gb=2,
+            broad_key=(
+                "gpu_nvidia_"
+                "700_05_standard_2gb"
+            ),
+            tier_key=(
+                "gpu_nvidia_"
+                "gt_705_2gb"
+            ),
+            strict_key=None,
+            variant=None,
+            gpu_vendor="NVIDIA",
+        ),
+
+        "GT705B": create_gpu_profile(
+            product_id="GT705B",
+            brand=None,
+            model="GT 705",
+            memory_gb=2,
+            broad_key=(
+                "gpu_nvidia_"
+                "700_05_standard_2gb"
+            ),
+            tier_key=(
+                "gpu_nvidia_"
+                "gt_705_2gb"
             ),
             strict_key=None,
             variant=None,
@@ -532,7 +933,7 @@ def main() -> None:
     )
 
     # ==========================================================
-    # VENTUS
+    # RTX 5060 VENTUS -> STRICT
     # ==========================================================
 
     ventus_statistics = (
@@ -549,7 +950,7 @@ def main() -> None:
     )
 
     # ==========================================================
-    # SHADOW
+    # RTX 5060 SHADOW -> TIER
     # ==========================================================
 
     shadow_statistics = (
@@ -583,13 +984,10 @@ def main() -> None:
     )
 
     # ==========================================================
-    # RTX 3050 6GB
-    #
-    # Só existe 1 peer, portanto não haverá referência.
-    # Mais importante: 8GB NÃO pode ser usado.
+    # RTX 5050
     # ==========================================================
 
-    rtx3050_6_statistics = (
+    rtx5050_statistics = (
         analyzer.get_product_statistics(
             product=products[9],
             products=products,
@@ -599,25 +997,103 @@ def main() -> None:
 
     print_statistics(
         product=products[9],
-        statistics=rtx3050_6_statistics,
+        statistics=rtx5050_statistics,
     )
 
     # ==========================================================
-    # RTX 3050 8GB
+    # RX 9060 XT
     # ==========================================================
 
-    rtx3050_8_statistics = (
+    rx9060xt_statistics = (
         analyzer.get_product_statistics(
-            product=products[11],
+            product=products[12],
             products=products,
             profiles=profiles,
         )
     )
 
     print_statistics(
-        product=products[11],
-        statistics=rtx3050_8_statistics,
+        product=products[12],
+        statistics=rx9060xt_statistics,
     )
+
+    # ==========================================================
+    # GTX 750 TI
+    # ==========================================================
+
+    gtx750ti_statistics = (
+        analyzer.get_product_statistics(
+            product=products[15],
+            products=products,
+            profiles=profiles,
+        )
+    )
+
+    print_statistics(
+        product=products[15],
+        statistics=gtx750ti_statistics,
+    )
+
+    # ==========================================================
+    # GTX 550 TI
+    #
+    # Apenas 1 peer.
+    # Não deve gerar referência.
+    # ==========================================================
+
+    gtx550ti_statistics = (
+        analyzer.get_product_statistics(
+            product=products[18],
+            products=products,
+            profiles=profiles,
+        )
+    )
+
+    print_statistics(
+        product=products[18],
+        statistics=gtx550ti_statistics,
+    )
+
+    # ==========================================================
+    # GT 610
+    # ==========================================================
+
+    gt610_statistics = (
+        analyzer.get_product_statistics(
+            product=products[20],
+            products=products,
+            profiles=profiles,
+        )
+    )
+
+    print_statistics(
+        product=products[20],
+        statistics=gt610_statistics,
+    )
+
+    # ==========================================================
+    # GT 705
+    #
+    # Apenas 1 peer.
+    # Não deve gerar referência.
+    # ==========================================================
+
+    gt705_statistics = (
+        analyzer.get_product_statistics(
+            product=products[23],
+            products=products,
+            profiles=profiles,
+        )
+    )
+
+    print_statistics(
+        product=products[23],
+        statistics=gt705_statistics,
+    )
+
+    # ==========================================================
+    # VERIFICAÇÕES
+    # ==========================================================
 
     print(
         "\n"
@@ -633,7 +1109,7 @@ def main() -> None:
     )
 
     # ======================================================
-    # STRICT
+    # RTX 5060
     # ======================================================
 
     assert (
@@ -656,10 +1132,6 @@ def main() -> None:
         )
     )
 
-    # ======================================================
-    # TIER
-    # ======================================================
-
     assert (
         shadow_statistics
         is not None
@@ -681,7 +1153,10 @@ def main() -> None:
     )
 
     # ======================================================
-    # 5060 TI
+    # RTX 5060 TI
+    #
+    # Só existe 1 peer, então não deve usar
+    # RTX 5060 nem RTX 5050 como fallback.
     # ======================================================
 
     assert (
@@ -690,80 +1165,306 @@ def main() -> None:
     )
 
     # ======================================================
-    # 3050 6GB VS 8GB
+    # RTX 5050
     # ======================================================
 
     assert (
-        profiles["3050_6_A"].tier_key
-        != profiles["3050_8_A"].tier_key
+        rtx5050_statistics
+        is not None
     )
 
     assert (
-        profiles["3050_6_A"].broad_key
-        != profiles["3050_8_A"].broad_key
+        rtx5050_statistics
+        .comparison_scope
+        == "mesmo_tier_nacional"
     )
 
     assert (
-        profiles["3050_6_A"].broad_key
+        rtx5050_statistics
+        .comparison_key
         == (
             "gpu_nvidia_"
-            "30_50_standard_6gb"
+            "rtx_5050_8gb"
         )
     )
 
     assert (
-        profiles["3050_8_A"].broad_key
+        rtx5050_statistics.observations
+        == 2
+    )
+
+    assert (
+        rtx5050_statistics.minimum_price
+        == 1949.0
+    )
+
+    assert (
+        rtx5050_statistics.maximum_price
+        == 1999.0
+    )
+
+    # O preço das RTX 5060 está acima de R$ 2.300.
+    # Portanto, se aparecer algo acima disso,
+    # algum grupo foi misturado.
+    assert (
+        rtx5050_statistics.maximum_price
+        < 2100.0
+    )
+
+    # ======================================================
+    # RX 9060 XT
+    # ======================================================
+
+    assert (
+        rx9060xt_statistics
+        is not None
+    )
+
+    assert (
+        rx9060xt_statistics
+        .comparison_scope
+        == "mesmo_tier_nacional"
+    )
+
+    assert (
+        rx9060xt_statistics
+        .comparison_key
         == (
-            "gpu_nvidia_"
-            "30_50_standard_8gb"
+            "gpu_amd_"
+            "rx_9060_xt_16gb"
         )
     )
 
-    # Como há apenas um outro anúncio de cada capacidade,
-    # minimum_tier_peers=2 e minimum_broad_peers=4
-    # não são atingidos.
+    assert (
+        rx9060xt_statistics.observations
+        == 2
+    )
+
+    assert (
+        rx9060xt_statistics.minimum_price
+        == 3449.0
+    )
+
+    assert (
+        rx9060xt_statistics.maximum_price
+        == 3499.0
+    )
+
+    # ======================================================
+    # GTX 750 TI
+    # ======================================================
+
+    assert (
+        gtx750ti_statistics
+        is not None
+    )
+
+    assert (
+        gtx750ti_statistics
+        .comparison_scope
+        == "mesmo_tier_nacional"
+    )
+
+    assert (
+        gtx750ti_statistics
+        .comparison_key
+        == (
+            "gpu_nvidia_"
+            "gtx_750_ti_4gb"
+        )
+    )
+
+    assert (
+        gtx750ti_statistics.observations
+        == 2
+    )
+
+    assert (
+        gtx750ti_statistics.minimum_price
+        == 529.0
+    )
+
+    assert (
+        gtx750ti_statistics.maximum_price
+        == 549.0
+    )
+
+    # GT 610 custa ~R$ 180.
+    # GTX 550 Ti custa ~R$ 300.
+    # Nenhuma delas pode contaminar GTX 750 Ti.
+    assert (
+        gtx750ti_statistics.minimum_price
+        > 400.0
+    )
+
+    # ======================================================
+    # GTX 550 TI
     #
-    # Isso também prova que 6GB e 8GB não foram somados.
+    # Só 1 peer.
+    # Não pode usar GTX 750 Ti como fallback.
+    # ======================================================
+
     assert (
-        rtx3050_6_statistics
+        gtx550ti_statistics
         is None
     )
 
+    # ======================================================
+    # GT 610
+    # ======================================================
+
     assert (
-        rtx3050_8_statistics
+        gt610_statistics
+        is not None
+    )
+
+    assert (
+        gt610_statistics
+        .comparison_scope
+        == "mesmo_tier_nacional"
+    )
+
+    assert (
+        gt610_statistics
+        .comparison_key
+        == (
+            "gpu_nvidia_"
+            "gt_610_2gb"
+        )
+    )
+
+    assert (
+        gt610_statistics.observations
+        == 2
+    )
+
+    assert (
+        gt610_statistics.minimum_price
+        == 179.0
+    )
+
+    assert (
+        gt610_statistics.maximum_price
+        == 189.0
+    )
+
+    # GT 705 custa ~R$ 260.
+    # Não pode entrar no TIER da GT 610.
+    assert (
+        gt610_statistics.maximum_price
+        < 200.0
+    )
+
+    # ======================================================
+    # GT 705
+    #
+    # Só 1 peer.
+    # GT 610 não pode completar o mínimo.
+    # ======================================================
+
+    assert (
+        gt705_statistics
         is None
     )
 
+    # ======================================================
+    # ISOLAMENTO DAS CHAVES
+    # ======================================================
+
+    assert (
+        profiles["5050A"].tier_key
+        != profiles["VENTUS001"].tier_key
+    )
+
+    assert (
+        profiles["5050A"].tier_key
+        != profiles["5060TI001"].tier_key
+    )
+
+    assert (
+        profiles["5050A"].broad_key
+        != profiles["VENTUS001"].broad_key
+    )
+
+    assert (
+        profiles["9060XTA"].tier_key
+        != profiles["5050A"].tier_key
+    )
+
+    assert (
+        profiles["750TIA"].tier_key
+        != profiles["550TIA"].tier_key
+    )
+
+    assert (
+        profiles["750TIA"].broad_key
+        != profiles["550TIA"].broad_key
+    )
+
+    assert (
+        profiles["GT610A"].tier_key
+        != profiles["GT705A"].tier_key
+    )
+
+    assert (
+        profiles["GT610A"].broad_key
+        != profiles["GT705A"].broad_key
+    )
+
+    # ======================================================
+    # RESULTADO
+    # ======================================================
+
     print(
-        "✓ Ventus continua usando STRICT"
+        "✓ RTX 5060 Ventus continua usando STRICT"
     )
 
     print(
-        "✓ Shadow continua usando TIER"
+        "✓ RTX 5060 Shadow continua usando TIER"
     )
 
     print(
-        "✓ RTX 5060 Ti continua isolada"
+        "✓ RTX 5060 Ti não mistura com RTX 5060"
     )
 
     print(
-        "✓ BROAD agora considera VRAM"
+        "✓ RTX 5050 usa apenas RTX 5050 no TIER"
     )
 
     print(
-        "✓ RTX 3050 6GB não mistura com 8GB"
+        "✓ RTX 5050 não mistura com RTX 5060"
     )
 
     print(
-        "✓ RTX 3050 8GB não mistura com 6GB"
+        "✓ RX 9060 XT usa apenas RX 9060 XT"
     )
 
     print(
-        "✓ Poucos peers não forçam fallback inseguro"
+        "✓ AMD não mistura com NVIDIA"
     )
 
     print(
-        "✓ STRICT/TIER/BROAD permanecem hierárquicos"
+        "✓ GTX 750 Ti usa apenas GTX 750 Ti"
+    )
+
+    print(
+        "✓ GTX 550 Ti não força fallback inseguro"
+    )
+
+    print(
+        "✓ GT 610 usa apenas GT 610"
+    )
+
+    print(
+        "✓ GT 705 não usa GT 610 como referência"
+    )
+
+    print(
+        "✓ Modelos legacy permanecem isolados"
+    )
+
+    print(
+        "✓ STRICT/TIER/BROAD continuam consistentes"
     )
 
     print(

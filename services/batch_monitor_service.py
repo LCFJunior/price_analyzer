@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from entities.batch_monitor_result import (
     BatchMonitorResult,
     TargetMonitorResult,
@@ -30,6 +32,10 @@ class BatchMonitorService:
         resend_after_hours: int = 24,
         minimum_price_drop_percent: float = 1.0,
         minimum_score_increase: int = 15,
+        progress_callback: Callable[
+            [str, MonitoringTarget, int, int, TargetMonitorResult | None],
+            None,
+        ] | None = None,
     ) -> BatchMonitorResult:
         target_results: list[
             TargetMonitorResult
@@ -55,11 +61,24 @@ class BatchMonitorService:
         total_sent_notifications = 0
         total_blocked_notifications = 0
 
+        total_enabled_targets = sum(
+            1 for target in targets if target.enabled
+        )
+
         for target in targets:
             if not target.enabled:
                 continue
 
             executed_targets += 1
+
+            if progress_callback is not None:
+                progress_callback(
+                    "started",
+                    target,
+                    executed_targets,
+                    total_enabled_targets,
+                    None,
+                )
 
             print(
                 "\n"
@@ -173,13 +192,21 @@ class BatchMonitorService:
                     result.blocked_notifications
                 )
 
-                target_results.append(
-                    TargetMonitorResult(
-                        target=target,
-                        result=result,
-                        success=True,
-                    )
+                completed_target = TargetMonitorResult(
+                    target=target,
+                    result=result,
+                    success=True,
                 )
+                target_results.append(completed_target)
+
+                if progress_callback is not None:
+                    progress_callback(
+                        "completed",
+                        target,
+                        executed_targets,
+                        total_enabled_targets,
+                        completed_target,
+                    )
 
             except Exception as error:
                 failed_targets += 1
@@ -195,16 +222,22 @@ class BatchMonitorService:
                     f"{error_message}"
                 )
 
-                target_results.append(
-                    TargetMonitorResult(
-                        target=target,
-                        result=None,
-                        success=False,
-                        error_message=(
-                            error_message
-                        ),
-                    )
+                completed_target = TargetMonitorResult(
+                    target=target,
+                    result=None,
+                    success=False,
+                    error_message=error_message,
                 )
+                target_results.append(completed_target)
+
+                if progress_callback is not None:
+                    progress_callback(
+                        "completed",
+                        target,
+                        executed_targets,
+                        total_enabled_targets,
+                        completed_target,
+                    )
 
         return BatchMonitorResult(
             executed_targets=(

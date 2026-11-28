@@ -28,6 +28,7 @@ class ProductRepository:
     def save_products(
         self,
         products: list[Product],
+        effective_prices: dict[str, float] | None = None,
     ) -> int:
         saved_count = 0
 
@@ -46,6 +47,9 @@ class ProductRepository:
                 self._insert_price_history(
                     connection,
                     product,
+                    effective_price=(
+                        (effective_prices or {}).get(product.id)
+                    ),
                 )
 
                 saved_count += 1
@@ -92,6 +96,58 @@ class ProductRepository:
             marketplace=marketplace,
         )
 
+    def get_baseline_statistics_many(
+        self,
+        products: list[Product],
+    ) -> dict[tuple[str, str], PriceStatistics | None]:
+        """Load several product baselines using a shared SQLite connection."""
+        identities = list(dict.fromkeys(
+            (product.id, product.marketplace)
+            for product in products
+            if product.id and product.marketplace
+        ))
+        results: dict[tuple[str, str], PriceStatistics | None] = {
+            identity: None for identity in identities
+        }
+        if not identities:
+            return results
+
+        prices_by_identity: dict[tuple[str, str], list[float]] = {
+            identity: [] for identity in identities
+        }
+        with self.database.connect() as connection:
+            # Two SQL parameters per product; keep each query below
+            # SQLite's conservative 999-parameter limit.
+            for offset in range(0, len(identities), 400):
+                chunk = identities[offset:offset + 400]
+                clauses = " OR ".join(
+                    "(product_id = ? AND marketplace = ?)"
+                    for _ in chunk
+                )
+                parameters = [
+                    value for identity in chunk for value in identity
+                ]
+                rows = connection.execute(
+                    f"""SELECT product_id, marketplace,
+                               COALESCE(effective_price, price) AS price
+                        FROM price_history
+                        WHERE ({clauses})
+                          AND price IS NOT NULL AND price > 0
+                        ORDER BY product_id, marketplace,
+                                 collected_at DESC, history_id DESC""",
+                    parameters,
+                ).fetchall()
+                for row in rows:
+                    price = float(row["price"])
+                    if math.isfinite(price) and price > 0:
+                        prices_by_identity[
+                            (row["product_id"], row["marketplace"])
+                        ].append(price)
+
+        for identity, prices in prices_by_identity.items():
+            results[identity] = self._calculate_statistics(prices)
+        return results
+
     def _get_statistics(
         self,
         product_id: str,
@@ -110,9 +166,14 @@ class ProductRepository:
                 marketplace=marketplace,
             )
 
+        return self._calculate_statistics(prices)
+
+    @staticmethod
+    def _calculate_statistics(
+        prices: list[float],
+    ) -> PriceStatistics | None:
         if not prices:
             return None
-
         observations = len(
             prices
         )
@@ -190,7 +251,7 @@ class ProductRepository:
     ) -> list[float]:
         rows = connection.execute(
             """
-            SELECT price
+            SELECT COALESCE(effective_price, price) AS price
             FROM price_history
             WHERE product_id = ?
               AND marketplace = ?
@@ -299,7 +360,19 @@ class ProductRepository:
     def _insert_price_history(
         connection: Connection,
         product: Product,
+        effective_price: float | None = None,
     ) -> None:
+        coupon_offer_discount = 0.0
+        if (
+            product.price is not None
+            and product.coupon_offer_price is not None
+            and 0 < product.coupon_offer_price < product.price
+        ):
+            coupon_offer_discount = round(
+                product.price - product.coupon_offer_price,
+                2,
+            )
+
         connection.execute(
             """
             INSERT INTO price_history (
@@ -309,9 +382,16 @@ class ProductRepository:
                 old_price,
                 discount,
                 installments,
-                shipping
+                shipping,
+                effective_price,
+                coupon_offer_price,
+                coupon_offer_discount,
+                coupon_discount,
+                coupon_code,
+                coupon_valid,
+                coupon_source
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 product.id,
@@ -321,6 +401,17 @@ class ProductRepository:
                 product.discount,
                 product.installments,
                 product.shipping,
+                effective_price,
+                product.coupon_offer_price,
+                coupon_offer_discount,
+                product.coupon_discount,
+                product.coupon_code,
+                (
+                    int(product.coupon_valid)
+                    if product.coupon_valid is not None
+                    else None
+                ),
+                product.coupon_source,
             ),
         )
 

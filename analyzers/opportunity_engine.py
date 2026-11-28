@@ -21,6 +21,7 @@ from entities.opportunity import (
 from entities.product import (
     Product,
 )
+from entities.effective_price import EffectivePrice
 
 from entities.product_profile import (
     ProductProfile,
@@ -67,6 +68,7 @@ class OpportunityEngine:
         peer_statistics: (
             PeerPriceStatistics | None
         ),
+        effective_price: EffectivePrice | None = None,
     ) -> Opportunity:
         # ======================================================
         # BUG ENGINE
@@ -98,6 +100,7 @@ class OpportunityEngine:
                 == "possivel_erro_preco"
             )
         ):
+            bug_opportunity.effective_price = effective_price
             return bug_opportunity
 
         # ======================================================
@@ -112,6 +115,7 @@ class OpportunityEngine:
                 peer_statistics=(
                     peer_statistics
                 ),
+                effective_price=effective_price,
             )
         )
 
@@ -138,6 +142,7 @@ class OpportunityEngine:
             bug_opportunity.score
             > promotion_opportunity.score
         ):
+            bug_opportunity.effective_price = effective_price
             return bug_opportunity
 
         return promotion_opportunity

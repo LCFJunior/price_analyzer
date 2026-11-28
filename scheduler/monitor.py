@@ -1,5 +1,6 @@
 import time
 from collections.abc import Callable
+from threading import Event
 
 
 class MonitorScheduler:
@@ -16,13 +17,17 @@ class MonitorScheduler:
         self.interval_seconds = interval_seconds
         self.task = task
 
-    def run_forever(self) -> None:
+    def run_forever(
+        self,
+        stop_event: Event | None = None,
+    ) -> None:
+        stop_event = stop_event or Event()
         print(
             "Monitor iniciado. Intervalo: "
             f"{self.interval_seconds} segundos."
         )
 
-        while True:
+        while not stop_event.is_set():
             started_at = time.time()
 
             try:
@@ -36,6 +41,9 @@ class MonitorScheduler:
                     f"{type(error).__name__}: {error}"
                 )
 
+            if stop_event.is_set():
+                break
+
             elapsed = time.time() - started_at
             waiting_time = max(
                 0,
@@ -47,8 +55,7 @@ class MonitorScheduler:
                 f"{waiting_time:.0f} segundos."
             )
 
-            try:
-                time.sleep(waiting_time)
-            except KeyboardInterrupt:
-                print("\nMonitor encerrado pelo usuário.")
+            if stop_event.wait(waiting_time):
                 break
+
+        print("\nMonitor encerrado.")

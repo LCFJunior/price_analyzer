@@ -147,27 +147,27 @@ def main() -> None:
 
     assert (
         baseline.minimum_price
-        == 1000.0
+        == 2450.0
     )
 
     assert (
         baseline.maximum_price
-        == 1200.0
+        == 2550.0
     )
 
     assert (
         baseline.average_price
-        == 1100.0
+        == 2500.0
     )
 
     assert (
         baseline.median_price
-        == 1100.0
+        == 2500.0
     )
 
     assert (
         baseline.previous_price
-        == 1200.0
+        == 2450.0
     ), (
         "previous_price deveria representar "
         "a observação mais recente."

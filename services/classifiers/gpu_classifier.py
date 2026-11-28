@@ -82,6 +82,8 @@ class GPUClassifier:
         ("51risc", "51RISC"),
         ("veineda", "VEINEDA"),
         ("yeston", "YESTON"),
+        ("evolut", "EVOLUT"),
+        ("aitek", "AITEK"),
         ("asus", "ASUS"),
         ("msi", "MSI"),
         ("pny", "PNY"),
@@ -96,6 +98,7 @@ class GPUClassifier:
 
     KNOWN_VARIANTS = (
         # MSI
+        "ventus plus",
         "ventus 3x",
         "ventus 2x",
         "shadow 3x",
@@ -175,16 +178,10 @@ class GPUClassifier:
 
     # ==========================================================
     # NVIDIA RTX
-    #
-    # Regexes toleram:
-    #
-    # RTX 5070 Ti
-    # RTX5070Ti
-    # RTX-5070-Ti
-    # RTX 5070Ti
     # ==========================================================
 
     NVIDIA_RTX_PATTERNS = (
+        # RTX 50
         (
             r"\brtx[\s-]*5090\b",
             "RTX 5090",
@@ -210,6 +207,11 @@ class GPUClassifier:
         (
             r"\brtx[\s-]*5060\b",
             "RTX 5060",
+        ),
+
+        (
+            r"\brtx[\s-]*5050\b",
+            "RTX 5050",
         ),
 
         # RTX 40
@@ -411,23 +413,109 @@ class GPUClassifier:
             "GTX 950",
         ),
 
-        # GT
+        # GTX 700
+        (
+            r"\bgtx[\s-]*780[\s-]*ti\b",
+            "GTX 780 Ti",
+        ),
+        (
+            r"\bgtx[\s-]*780\b",
+            "GTX 780",
+        ),
+        (
+            r"\bgtx[\s-]*770\b",
+            "GTX 770",
+        ),
+        (
+            r"\bgtx[\s-]*760\b",
+            "GTX 760",
+        ),
+        (
+            r"\bgtx[\s-]*750[\s-]*ti\b",
+            "GTX 750 Ti",
+        ),
+        (
+            r"\bgtx[\s-]*750\b",
+            "GTX 750",
+        ),
+
+        # GTX 500
+        (
+            r"\bgtx[\s-]*590\b",
+            "GTX 590",
+        ),
+        (
+            r"\bgtx[\s-]*580\b",
+            "GTX 580",
+        ),
+        (
+            r"\bgtx[\s-]*570\b",
+            "GTX 570",
+        ),
+        (
+            r"\bgtx[\s-]*560[\s-]*ti\b",
+            "GTX 560 Ti",
+        ),
+        (
+            r"\bgtx[\s-]*560\b",
+            "GTX 560",
+        ),
+        (
+            r"\bgtx[\s-]*550[\s-]*ti\b",
+            "GTX 550 Ti",
+        ),
+        (
+            r"\bgtx[\s-]*550\b",
+            "GTX 550",
+        ),
+
+        # GT 1000
         (
             r"\bgt[\s-]*1030\b",
             "GT 1030",
+        ),
+
+        # GT 700
+        (
+            r"\bgt[\s-]*740\b",
+            "GT 740",
         ),
         (
             r"\bgt[\s-]*730\b",
             "GT 730",
         ),
         (
+            r"\bgt[\s-]*720\b",
+            "GT 720",
+        ),
+        (
             r"\bgt[\s-]*710\b",
             "GT 710",
         ),
+        (
+            r"\bgt[\s-]*705\b",
+            "GT 705",
+        ),
+
+        # GT 600
+        (
+            r"\bgt[\s-]*640\b",
+            "GT 640",
+        ),
+        (
+            r"\bgt[\s-]*630\b",
+            "GT 630",
+        ),
+        (
+            r"\bgt[\s-]*620\b",
+            "GT 620",
+        ),
+        (
+            r"\bgt[\s-]*610\b",
+            "GT 610",
+        ),
 
         # G210 / GT210
-        #
-        # Mercado Livre contém ambos os formatos.
         (
             r"\b(?:geforce[\s-]*)?gt[\s-]*210\b",
             "G210",
@@ -451,6 +539,15 @@ class GPUClassifier:
         (
             r"\brx[\s-]*9070\b",
             "RX 9070",
+        ),
+
+        (
+            r"\brx[\s-]*9060[\s-]*xt\b",
+            "RX 9060 XT",
+        ),
+        (
+            r"\brx[\s-]*9060\b",
+            "RX 9060",
         ),
 
         # RX 7000
@@ -957,7 +1054,6 @@ class GPUClassifier:
         model: str,
     ) -> str | None:
         # RTX 5060 -> 50
-        # RTX 4070 -> 40
         if model.startswith("RTX"):
             match = re.search(
                 r"RTX\s+(\d{2})\d{2}",
@@ -968,7 +1064,6 @@ class GPUClassifier:
                 return match.group(1)
 
         # GTX 1660 -> 16
-        # GTX 1080 -> 10
         if model.startswith("GTX"):
             match = re.search(
                 r"GTX\s+(\d{2})\d{2}",
@@ -978,7 +1073,7 @@ class GPUClassifier:
             if match is not None:
                 return match.group(1)
 
-            # GTX 980 -> 900
+            # GTX 980 / 750 / 550 -> 900 / 700 / 500
             match = re.search(
                 r"GTX\s+(\d)\d{2}",
                 model,
@@ -999,7 +1094,7 @@ class GPUClassifier:
             if match is not None:
                 return match.group(1)
 
-            # GT 730 -> 700
+            # GT 730 / 610 -> 700 / 600
             match = re.search(
                 r"GT\s+(\d)\d{2}",
                 model,
@@ -1014,7 +1109,7 @@ class GPUClassifier:
             return "200"
 
         if model.startswith("RX"):
-            # RX 9070 -> 9000
+            # RX 9060 -> 9000
             # RX 7900 -> 7000
             match = re.search(
                 r"RX\s+(\d)(\d{3})",
@@ -1027,7 +1122,6 @@ class GPUClassifier:
                 )
 
             # RX 580 -> 500
-            # RX 570 -> 500
             match = re.search(
                 r"RX\s+(\d)(\d{2})",
                 model,
@@ -1049,9 +1143,6 @@ class GPUClassifier:
         model: str,
     ) -> str | None:
         # RTX / GTX com 4 dígitos.
-        #
-        # RTX 5060 -> 60
-        # GTX 1660 -> 60
         nvidia_four_digit = re.search(
             r"\b"
             r"(?:RTX|GTX)"
@@ -1067,7 +1158,7 @@ class GPUClassifier:
                 nvidia_four_digit.group(1)
             )
 
-        # GTX 980 -> 80
+        # GTX 980 / 750 / 550.
         nvidia_three_digit = re.search(
             r"\bGTX\s+\d(\d{2})\b",
             model,
@@ -1078,7 +1169,7 @@ class GPUClassifier:
                 nvidia_three_digit.group(1)
             )
 
-        # GT 1030 -> 30
+        # GT 1030
         gt_four_digit = re.search(
             r"\bGT\s+\d{2}(\d{2})\b",
             model,
@@ -1089,7 +1180,7 @@ class GPUClassifier:
                 gt_four_digit.group(1)
             )
 
-        # GT 730 -> 30
+        # GT 730 / 610 / 705
         gt_three_digit = re.search(
             r"\bGT\s+\d(\d{2})\b",
             model,
@@ -1103,9 +1194,7 @@ class GPUClassifier:
         if model == "G210":
             return "10"
 
-        # RX 7900 -> 90
-        # RX 7800 -> 80
-        # RX 6700 -> 70
+        # RX 7900 / 9060
         amd_four_digit = re.search(
             r"\bRX\s+(\d{4})\b",
             model,
@@ -1121,8 +1210,7 @@ class GPUClassifier:
 
             return number[1:3]
 
-        # RX 580 -> 80
-        # RX 570 -> 70
+        # RX 580
         amd_three_digit = re.search(
             r"\bRX\s+(\d{3})\b",
             model,
